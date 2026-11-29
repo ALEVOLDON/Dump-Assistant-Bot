@@ -4,7 +4,7 @@ const { createAssistantDecision } = require("../llm/llm");
 const { markdownToHtml } = require("./rich");
 const { logger } = require("../core/logger");
 const { hostMediaForPost, isMediaStorageConfigured, hostWebMediaForPost } = require("./mediaStorage");
-const { fetchUrlContent, fetchUrlMetadata, isYoutubeUrl, toCanonicalYoutubeUrl, extractUrls, getYoutubeThumbnailUrl } = require("./fetcher");
+const { fetchUrlContent, fetchUrlMetadata, downloadSafeBinary, isYoutubeUrl, isTwitterUrl, toCanonicalYoutubeUrl, extractUrls, getYoutubeThumbnailUrl } = require("./fetcher");
 const { scheduleStateWrite } = require("../core/state");
 const { storeUsage } = require("./reply");
 const { createTelegraphArticle } = require("./telegraph");
@@ -79,6 +79,7 @@ const LINK_POST_SYSTEM_PROMPT = `Ты — редактор и автор Telegra
 
 ### Критические правила:
 - Ссылка на источник передается в XML-тегах <link_url>...</link_url>. Контент страницы передан в <link_content>...</link_content>.
+- Если к запросу приложено видео или изображение из источника (например, из X/Twitter), внимательно проанализируй всё, что показано и сказано в этом медиа — часто главная суть новости находится именно там, даже если текст твита очень короткий.
 - Никогда не выдумывай сторонние URL-ссылки — используй исключительно переданный <link_url>.
 - В поле reply_text должен быть записан исключительно итоговый готовый пост, без каких-либо твоих приветствий, комментариев или фраз вида «Вот пост», «Ниже текст», «Конечно», «Вот вариант». Сразу начинай с заголовка.
 - Если тебе нужно объяснить свои действия, пиши это исключительно в поле reason. Поле reply_text должно содержать ТОЛЬКО готовый пост.`;
@@ -830,12 +831,60 @@ async function handlePostCommand(ctx, bot, config, msg, state = null) {
   return true;
 }
 
-async function generatePostFromLinkContent(config, url, content, state = null) {
+function detectImageMimeType(buffer, urlString = "") {
+  if (Buffer.isBuffer(buffer) && buffer.length >= 12) {
+    if (buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47) return "image/png";
+    if (buffer[0] === 0x47 && buffer[1] === 0x49 && buffer[2] === 0x46) return "image/gif";
+    if (buffer.subarray(0, 4).toString("ascii") === "RIFF" && buffer.subarray(8, 12).toString("ascii") === "WEBP") return "image/webp";
+    if (buffer[0] === 0xff && buffer[1] === 0xd8) return "image/jpeg";
+  }
+  if (/\.png(\?|$)/i.test(urlString)) return "image/png";
+  if (/\.webp(\?|$)/i.test(urlString)) return "image/webp";
+  if (/\.gif(\?|$)/i.test(urlString)) return "image/gif";
+  return "image/jpeg";
+}
+
+const MAX_INLINE_VIDEO_BYTES = 15 * 1024 * 1024;
+const MAX_INLINE_IMAGE_BYTES = 5 * 1024 * 1024;
+
+async function fetchInlineMediaForLink(url, meta, config) {
+  if (config?.llmProvider !== "gemini" || !meta) return null;
+
+  if (meta.videoUrl) {
+    try {
+      const videoBuf = await downloadSafeBinary(meta.videoUrl, 25000, MAX_INLINE_VIDEO_BYTES);
+      if (videoBuf && videoBuf.length > 0) {
+        logger.info(`[Publishing] Attached video for Gemini analysis (${(videoBuf.length / (1024 * 1024)).toFixed(2)} MB)`);
+        return { mimeType: "video/mp4", data: videoBuf.toString("base64") };
+      }
+    } catch (err) {
+      logger.warn(`[Publishing] Could not download video for Gemini analysis (${err.message}). Falling back to image/text.`);
+    }
+  }
+
+  if (meta.ogImage && (isTwitterUrl(url) || (meta.text || "").length < 300)) {
+    try {
+      const imgBuf = await downloadSafeBinary(meta.ogImage, 8000, MAX_INLINE_IMAGE_BYTES);
+      if (imgBuf && imgBuf.length > 0) {
+        const mimeType = detectImageMimeType(imgBuf, meta.ogImage);
+        logger.info(`[Publishing] Attached image (${mimeType}) for Gemini analysis (${(imgBuf.length / 1024).toFixed(1)} KB)`);
+        return { mimeType, data: imgBuf.toString("base64") };
+      }
+    } catch (err) {
+      logger.warn(`[Publishing] Could not download image for Gemini analysis (${err.message}).`);
+    }
+  }
+
+  return null;
+}
+
+async function generatePostFromLinkContent(config, url, content, state = null, inlineMedia = null) {
   const response = await createAssistantDecision(config, {
     systemPrompt: LINK_POST_SYSTEM_PROMPT,
     userPrompt: `<link_url>${url}</link_url>\n<link_content>\n${content}\n</link_content>`,
     forceReply: true,
-    noSuffix: true
+    noSuffix: true,
+    inlineMedia
   });
 
   if (state && response.usage) {
@@ -872,10 +921,13 @@ async function handleLinkPost(ctx, bot, config, url, state = null) {
     await ctx.api.editMessageText(
       ctx.chat.id,
       statusMsg.message_id,
-      "✍️ Анализирую контент и генерирую пост с помощью ИИ..."
+      meta.videoUrl && config?.llmProvider === "gemini"
+        ? "🎬 Загружаю и анализирую видео из ссылки с помощью ИИ..."
+        : "✍️ Анализирую контент и генерирую пост с помощью ИИ..."
     );
 
-    const generatedText = await generatePostFromLinkContent(config, url, meta.text, state);
+    const inlineMedia = await fetchInlineMediaForLink(url, meta, config);
+    const generatedText = await generatePostFromLinkContent(config, url, meta.text, state, inlineMedia);
     const postWithSource = generatedText;
 
     let customMedia = meta.ogImage ? { ogImage: meta.ogImage } : null;

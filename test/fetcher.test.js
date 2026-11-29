@@ -141,8 +141,14 @@ describe("parseFxTwitterResponse", () => {
             videos: [
               {
                 type: "video",
-                url: "https://video.twimg.com/amplify_video/123/vid.mp4?tag=29",
-                thumbnail_url: "https://pbs.twimg.com/amplify_video_thumb/123/img/thumb.jpg"
+                url: "https://video.twimg.com/amplify_video/123/vid_1080p.mp4?tag=29",
+                thumbnail_url: "https://pbs.twimg.com/amplify_video_thumb/123/img/thumb.jpg",
+                variants: [
+                  { url: "https://video.twimg.com/123/pl.m3u8", bitrate: 0, content_type: "application/x-mpegURL" },
+                  { url: "https://video.twimg.com/123/270p.mp4", bitrate: 256000, content_type: "video/mp4" },
+                  { url: "https://video.twimg.com/123/360p.mp4", bitrate: 832000, content_type: "video/mp4" },
+                  { url: "https://video.twimg.com/123/1080p.mp4", bitrate: 10368000, content_type: "video/mp4" }
+                ]
               }
             ]
           }
@@ -156,6 +162,7 @@ describe("parseFxTwitterResponse", () => {
     assert.match(result.text, /ТЕКСТ:\nYes/);
     assert.match(result.text, /ЦИТИРУЕМЫЙ ТВИТ \(MeanHash \(@MeanHash\)\):\nThis is actually bonkers\./);
     assert.equal(result.ogImage, "https://pbs.twimg.com/amplify_video_thumb/123/img/thumb.jpg");
+    assert.equal(result.videoUrl, "https://video.twimg.com/123/360p.mp4");
   });
 
   it("extracts card title, description and image", () => {
@@ -204,5 +211,51 @@ describe("parseVxTwitterResponse", () => {
     assert.ok(result);
     assert.match(result.text, /ЦИТИРУЕМЫЙ ТВИТ \(MeanHash \(@MeanHash\)\):\nQuoted context here/);
     assert.equal(result.ogImage, "https://pbs.twimg.com/thumb.jpg");
+    assert.equal(result.videoUrl, "https://video.twimg.com/vid.mp4");
+  });
+});
+
+describe("createGeminiDecision inlineMedia", () => {
+  it("attaches inlineData parts when inlineMedia is provided", async () => {
+    const { createGeminiDecision } = require("../src/llm/providers");
+    const originalFetch = global.fetch;
+    let capturedBody = null;
+
+    global.fetch = async (_url, options) => {
+      capturedBody = JSON.parse(options.body);
+      return {
+        ok: true,
+        json: async () => ({
+          candidates: [{ content: { parts: [{ text: JSON.stringify({ should_reply: true, reply_text: "# Test", reason: "ok" }) }] } }],
+          usageMetadata: { promptTokenCount: 100, candidatesTokenCount: 20, totalTokens: 120 }
+        })
+      };
+    };
+
+    try {
+      const res = await createGeminiDecision(
+        {
+          geminiBaseUrl: "https://generativelanguage.googleapis.com/v1beta",
+          geminiModel: "gemini-flash-lite-latest",
+          geminiApiKey: "test-key",
+          llmTimeoutMs: 5000
+        },
+        {
+          systemPrompt: "System",
+          userPrompt: "User",
+          forceReply: true,
+          noSuffix: true,
+          inlineMedia: { mimeType: "video/mp4", data: "AAAA" }
+        }
+      );
+
+      assert.equal(res.result.reply_text, "# Test");
+      assert.equal(capturedBody.contents[0].parts.length, 2);
+      assert.deepEqual(capturedBody.contents[0].parts[1], {
+        inlineData: { mimeType: "video/mp4", data: "AAAA" }
+      });
+    } finally {
+      global.fetch = originalFetch;
+    }
   });
 });

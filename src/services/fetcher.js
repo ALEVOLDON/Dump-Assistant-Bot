@@ -304,6 +304,40 @@ function pickFxTwitterMediaImage(tweetObj) {
   );
 }
 
+function pickFxTwitterVideoUrl(tweetObj) {
+  if (!tweetObj) return null;
+  const allMedia = Array.isArray(tweetObj.media?.all) ? tweetObj.media.all : [];
+  const video =
+    tweetObj.media?.videos?.[0] ||
+    allMedia.find((item) => item?.type === "video") ||
+    null;
+  if (!video) return null;
+
+  const rawCandidates = [
+    ...(Array.isArray(video.variants)
+      ? video.variants.filter((v) => v?.url && /mp4/i.test(v.content_type || v.url))
+      : []),
+    ...(Array.isArray(video.formats)
+      ? video.formats.filter((f) => f?.url && (/mp4/i.test(f.container || "") || /\.mp4(\?|$)/i.test(f.url)))
+      : [])
+  ];
+
+  if (rawCandidates.length > 0) {
+    const sorted = rawCandidates
+      .map((c) => ({ url: c.url, bitrate: Number(c.bitrate) || 0 }))
+      .sort((a, b) => a.bitrate - b.bitrate);
+
+    // Prefer the highest bitrate <= 1 Mbps (good visual readability + compact file size for Gemini inlineData)
+    const under1Mbps = sorted.filter((c) => c.bitrate > 0 && c.bitrate <= 1_000_000);
+    if (under1Mbps.length > 0) {
+      return under1Mbps[under1Mbps.length - 1].url;
+    }
+    return sorted[0].url;
+  }
+
+  return video.url || null;
+}
+
 function parseFxTwitterResponse(data) {
   const tweet = data?.tweet;
   if (!tweet) return null;
@@ -345,10 +379,26 @@ function parseFxTwitterResponse(data) {
     pickFxTwitterMediaImage(tweet.quote) ||
     null;
 
+  const videoUrl =
+    pickFxTwitterVideoUrl(tweet) ||
+    pickFxTwitterVideoUrl(tweet.quote) ||
+    null;
+
   return {
     text: lines.join("\n") || null,
-    ogImage: mediaUrl
+    ogImage: mediaUrl,
+    videoUrl
   };
+}
+
+function pickVxTwitterVideoUrl(data) {
+  if (!data) return null;
+  const extended = Array.isArray(data.media_extended) ? data.media_extended : [];
+  const videoFromExtended = extended.find((item) => item?.type === "video" && item?.url)?.url;
+  const videoFromUrls = Array.isArray(data.mediaURLs)
+    ? data.mediaURLs.find((u) => typeof u === "string" && /\.mp4(\?|$)/i.test(u))
+    : null;
+  return videoFromExtended || videoFromUrls || null;
 }
 
 function pickVxTwitterMediaImage(data) {
@@ -399,9 +449,15 @@ function parseVxTwitterResponse(data) {
     pickVxTwitterMediaImage(data.qrt) ||
     null;
 
+  const videoUrl =
+    pickVxTwitterVideoUrl(data) ||
+    pickVxTwitterVideoUrl(data.qrt) ||
+    null;
+
   return {
     text: lines.join("\n") || null,
-    ogImage: mediaUrl
+    ogImage: mediaUrl,
+    videoUrl
   };
 }
 
@@ -793,6 +849,7 @@ module.exports = {
   stripHtml,
   downloadSafeBinary,
   isYoutubeUrl,
+  isTwitterUrl,
   toCanonicalYoutubeUrl,
   extractYoutubeVideoId,
   getYoutubeThumbnailUrl,

@@ -21,8 +21,14 @@ async function createGeminiDecision(config, payload) {
           : 'Если отвечать не нужно — should_reply: false, reply_text: "".')
   ].filter(val => val !== undefined && val !== "").join("\n");
 
+  const inlineMediaList = Array.isArray(payload.inlineMedia)
+    ? payload.inlineMedia.filter((m) => m && m.mimeType && m.data)
+    : (payload.inlineMedia?.mimeType && payload.inlineMedia?.data ? [payload.inlineMedia] : []);
+  const hasVideo = inlineMediaList.some((m) => String(m.mimeType).startsWith("video/"));
+  const effectiveTimeoutMs = hasVideo ? Math.max(config.llmTimeoutMs || 30000, 60000) : config.llmTimeoutMs;
+
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), config.llmTimeoutMs);
+  const timeout = setTimeout(() => controller.abort(), effectiveTimeoutMs);
   let response;
 
   try {
@@ -49,19 +55,25 @@ async function createGeminiDecision(config, payload) {
             }
           };
 
+          const parts = [
+            { text: `${systemContent}\n\n${payload.userPrompt}` },
+            ...inlineMediaList.map((m) => ({
+              inlineData: {
+                mimeType: m.mimeType,
+                data: m.data
+              }
+            }))
+          ];
+
           return {
-            contents: [{
-              parts: [{
-                text: `${systemContent}\n\n${payload.userPrompt}`
-              }]
-            }],
+            contents: [{ parts }],
             generationConfig: genConfig
           };
         })()),
       signal: controller.signal
     });
   } catch (error) {
-    if (error.name === "AbortError") throw new Error(`Gemini timeout after ${config.llmTimeoutMs}ms`);
+    if (error.name === "AbortError") throw new Error(`Gemini timeout after ${effectiveTimeoutMs}ms`);
     throw error;
   } finally {
     clearTimeout(timeout);
