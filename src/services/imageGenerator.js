@@ -71,7 +71,7 @@ async function generateCoverWithGemini({ prompt, title, theme = "cyber", timeout
   const finalPrompt = buildCoverPrompt(prompt, title, theme);
   const targetModel = model || "gemini-2.5-flash-image";
   const apiBase = (baseUrl || "https://generativelanguage.googleapis.com/v1beta").replace(/\/$/, "");
-  const endpoint = `${apiBase}/models/${targetModel}:generateContent?key=${apiKey}`;
+  const endpoint = `${apiBase}/models/${targetModel}:generateContent`;
 
   logger.info(`[ImageGen] Generating AI cover image via Gemini (${targetModel}, theme: ${theme}): "${finalPrompt.slice(0, 100)}..."`);
 
@@ -83,7 +83,8 @@ async function generateCoverWithGemini({ prompt, title, theme = "cyber", timeout
       method: "POST",
       signal: controller.signal,
       headers: {
-        "Content-Type": "application/json"
+        "Content-Type": "application/json",
+        "x-goog-api-key": apiKey
       },
       body: JSON.stringify({
         contents: [

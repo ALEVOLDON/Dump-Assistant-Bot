@@ -15,10 +15,13 @@ function parseDecisionJson(content) {
 
   try {
     const parsed = JSON.parse(cleaned);
-    if (parsed && typeof parsed.reply_text === "string") {
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return { should_reply: false, reason: "invalid_json", reply_text: "", risk: "low" };
+    }
+    if (typeof parsed.reply_text === "string") {
       parsed.reply_text = unescapeLiteralNewlines(parsed.reply_text);
     }
-    if (parsed && typeof parsed.reason === "string") {
+    if (typeof parsed.reason === "string") {
       parsed.reason = unescapeLiteralNewlines(parsed.reason);
     }
     return parsed;

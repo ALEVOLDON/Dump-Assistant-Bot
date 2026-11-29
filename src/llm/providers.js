@@ -26,10 +26,11 @@ async function createGeminiDecision(config, payload) {
   let response;
 
   try {
-    response = await fetch(`${url}?key=${config.geminiApiKey}`, {
+    response = await fetch(url, {
       method: "POST",
       headers: {
-        "Content-Type": "application/json"
+        "Content-Type": "application/json",
+        "x-goog-api-key": config.geminiApiKey
       },
         body: JSON.stringify((() => {
           const genConfig = {
@@ -219,11 +220,6 @@ async function createOllamaDecision(config, payload) {
   const parsed = parseDecisionJson(content);
   if (parsed.reason === "invalid_json") {
     console.error("[Ollama] Bad JSON:", content.slice(0, 200));
-  }
-
-  if (payload.forceReply && !parsed.should_reply) {
-    console.warn("[Ollama] forceReply=true but model said no. Overriding.");
-    parsed.should_reply = true;
   }
 
   return {

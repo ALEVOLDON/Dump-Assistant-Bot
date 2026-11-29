@@ -89,6 +89,15 @@ function isPrivateIpv6(ip) {
   const mappedIpv4 = normalized.match(/^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/);
   if (mappedIpv4) return isPrivateIpv4(mappedIpv4[1]);
 
+  // Hex-encoded IPv4-mapped IPv6, e.g. ::ffff:7f00:1 or ::ffff:7f00:0001
+  const mappedHex = normalized.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+  if (mappedHex) {
+    const hi = parseInt(mappedHex[1], 16);
+    const lo = parseInt(mappedHex[2], 16);
+    const ipv4 = `${(hi >> 8) & 0xff}.${hi & 0xff}.${(lo >> 8) & 0xff}.${lo & 0xff}`;
+    return isPrivateIpv4(ipv4);
+  }
+
   return (
     normalized === "::1" ||
     normalized === "::" ||
@@ -112,7 +121,7 @@ function isSafeUrl(urlString) {
   try {
     const parsed = new URL(urlString);
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return false;
-    const host = parsed.hostname;
+    const host = parsed.hostname.replace(/^\[|\]$/g, "");
     if (host === "localhost" || host.endsWith(".local")) return false;
 
     const hostIpFamily = net.isIP(host);
@@ -128,9 +137,10 @@ function isSafeUrl(urlString) {
 
 /** Резолвим хост и возвращаем только безопасные IP */
 async function resolveSafeAddresses(hostname) {
-  const hostIpFamily = net.isIP(hostname);
+  const normalizedHost = String(hostname || "").replace(/^\[|\]$/g, "");
+  const hostIpFamily = net.isIP(normalizedHost);
   if (hostIpFamily) {
-    return isPrivateIpAddress(hostname) ? [] : [hostname];
+    return isPrivateIpAddress(normalizedHost) ? [] : [normalizedHost];
   }
 
   try {
@@ -193,12 +203,13 @@ function requestTextResponse(urlString, safeAddresses, signal) {
         const encoding = (response.headers["content-encoding"] || "").toLowerCase();
 
         try {
+          const maxDecompressed = MAX_RESPONSE_BYTES * 2;
           if (encoding === "gzip") {
-            buffer = zlib.gunzipSync(buffer);
+            buffer = zlib.gunzipSync(buffer, { maxOutputLength: maxDecompressed });
           } else if (encoding === "deflate") {
-            buffer = zlib.inflateSync(buffer);
+            buffer = zlib.inflateSync(buffer, { maxOutputLength: maxDecompressed });
           } else if (encoding === "br") {
-            buffer = zlib.brotliDecompressSync(buffer);
+            buffer = zlib.brotliDecompressSync(buffer, { maxOutputLength: maxDecompressed });
           }
         } catch (decompressError) {
           // Fallback to raw buffer if decompression fails
@@ -598,74 +609,95 @@ async function fetchUrlContent(url, timeoutMs = FETCH_TIMEOUT_MS) {
  * @returns {Promise<Buffer>}
  */
 async function downloadSafeBinary(urlString, timeoutMs = FETCH_TIMEOUT_MS, maxBytes = MAX_RESPONSE_BYTES) {
-  if (!isSafeUrl(urlString)) {
-    throw new Error("Forbidden or unsafe URL");
-  }
-
-  const parsed = new URL(urlString);
-  const safeAddresses = await resolveSafeAddresses(parsed.hostname);
-  if (!safeAddresses.length) {
-    throw new Error("DNS resolution returned no safe IP addresses");
-  }
-
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
-    return await new Promise((resolve, reject) => {
-      const client = parsed.protocol === "https:" ? https : http;
-      const selectedAddress = safeAddresses[0];
+    let currentUrl = urlString;
+    let redirectCount = 0;
 
-      const request = client.request({
-        protocol: parsed.protocol,
-        hostname: parsed.hostname,
-        port: parsed.port || undefined,
-        path: `${parsed.pathname}${parsed.search}`,
-        method: "GET",
-        signal: controller.signal,
-        lookup(_hostname, options, callback) {
-          const family = net.isIP(selectedAddress);
-          if (options?.all) {
-            callback(null, [{ address: selectedAddress, family }]);
+    while (redirectCount <= MAX_REDIRECTS) {
+      if (!isSafeUrl(currentUrl)) {
+        throw new Error("Forbidden or unsafe URL");
+      }
+
+      const parsed = new URL(currentUrl);
+      const safeAddresses = await resolveSafeAddresses(parsed.hostname);
+      if (!safeAddresses.length) {
+        throw new Error("DNS resolution returned no safe IP addresses");
+      }
+
+      const result = await new Promise((resolve, reject) => {
+        const client = parsed.protocol === "https:" ? https : http;
+        const selectedAddress = safeAddresses[0];
+
+        const request = client.request({
+          protocol: parsed.protocol,
+          hostname: parsed.hostname,
+          port: parsed.port || undefined,
+          path: `${parsed.pathname}${parsed.search}`,
+          method: "GET",
+          signal: controller.signal,
+          lookup(_hostname, options, callback) {
+            const family = net.isIP(selectedAddress);
+            if (options?.all) {
+              callback(null, [{ address: selectedAddress, family }]);
+              return;
+            }
+            callback(null, selectedAddress, family);
+          },
+          headers: {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+          }
+        }, (response) => {
+          if (response.statusCode >= 300 && response.statusCode < 400 && response.headers.location) {
+            response.resume();
+            resolve({ redirect: new URL(response.headers.location, currentUrl).toString() });
             return;
           }
-          callback(null, selectedAddress, family);
-        },
-        headers: {
-          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-        }
-      }, (response) => {
-        if (response.statusCode < 200 || response.statusCode >= 300) {
-          request.destroy(new Error(`Server responded with status code ${response.statusCode}`));
-          return;
-        }
 
-        const contentLength = Number(response.headers["content-length"]);
-        if (Number.isFinite(contentLength) && contentLength > maxBytes) {
-          request.destroy(new Error("Response content-length exceeds limit"));
-          return;
-        }
-
-        const chunks = [];
-        let size = 0;
-
-        response.on("data", (chunk) => {
-          size += chunk.length;
-          if (size > maxBytes) {
-            request.destroy(new Error("Response size limit exceeded"));
+          if (response.statusCode < 200 || response.statusCode >= 300) {
+            request.destroy(new Error(`Server responded with status code ${response.statusCode}`));
             return;
           }
-          chunks.push(chunk);
+
+          const contentLength = Number(response.headers["content-length"]);
+          if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+            request.destroy(new Error("Response content-length exceeds limit"));
+            return;
+          }
+
+          const chunks = [];
+          let size = 0;
+
+          response.on("data", (chunk) => {
+            size += chunk.length;
+            if (size > maxBytes) {
+              request.destroy(new Error("Response size limit exceeded"));
+              return;
+            }
+            chunks.push(chunk);
+          });
+
+          response.on("end", () => {
+            resolve({ buffer: Buffer.concat(chunks) });
+          });
         });
 
-        response.on("end", () => {
-          resolve(Buffer.concat(chunks));
-        });
+        request.on("error", reject);
+        request.end();
       });
 
-      request.on("error", reject);
-      request.end();
-    });
+      if (result.redirect) {
+        currentUrl = result.redirect;
+        redirectCount++;
+        continue;
+      }
+
+      return result.buffer;
+    }
+
+    throw new Error("Too many redirects");
   } catch (error) {
     if (error.name === "AbortError") {
       throw new Error(`Download timeout after ${timeoutMs}ms`);
