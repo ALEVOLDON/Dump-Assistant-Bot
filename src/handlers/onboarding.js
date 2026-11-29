@@ -137,6 +137,8 @@ function getOwnerWelcomeText(config, state) {
     ``,
     `<b>Основные команды:</b>`,
     `• <code>/post &lt;текст&gt;</code> — опубликовать пост в канал`,
+    `• <code>/postaudio &lt;текст&gt;</code> — пост + аудиоверсия (Gemini TTS)`,
+    `• <code>/tts &lt;текст&gt;</code> — тест озвучки в ЛС (без публикации)`,
     `• <code>/article &lt;текст&gt;</code> — статья на Telegraph (Instant View)`,
     `• <code>/status</code> — подробный статус и метрики`,
     `• <code>/on</code> / <code>/off</code> — включить/выключить автоответы`,

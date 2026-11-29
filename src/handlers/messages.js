@@ -2,7 +2,13 @@ const { InlineKeyboard } = require("grammy");
 const { isOwner, isAllowedChat } = require("../utils/access");
 const { anonymizeId, sanitizeText } = require("../utils/message");
 const { getRelayTarget, storeRelayTarget } = require("../utils/relay");
-const { handlePostCommand, handleArticleCommand, handleLinkPost } = require("../services/publishing");
+const {
+  handlePostCommand,
+  handlePostAudioCommand,
+  handleTtsPreviewCommand,
+  handleArticleCommand,
+  handleLinkPost
+} = require("../services/publishing");
 const { cacheChannelPost, isRealAutoForwardedChannelPost } = require("../services/posts");
 const { logger } = require("../core/logger");
 const { extractUrls } = require("../services/fetcher");
@@ -51,6 +57,12 @@ function registerMessageHandlers(bot, deps) {
           }
         } else {
           let handled = await handleArticleCommand(ctx, bot, config, msg, state);
+          if (!handled) {
+            handled = await handlePostAudioCommand(ctx, bot, config, msg, state);
+          }
+          if (!handled) {
+            handled = await handleTtsPreviewCommand(ctx, bot, config, msg, state);
+          }
           if (!handled) {
             handled = await handlePostCommand(ctx, bot, config, msg, state);
           }

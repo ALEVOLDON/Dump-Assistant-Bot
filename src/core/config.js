@@ -44,6 +44,8 @@ module.exports = {
   geminiApiKey: process.env.GEMINI_API_KEY || "",
   geminiModel: process.env.GEMINI_MODEL || "gemini-flash-lite-latest",
   geminiImageModel: process.env.GEMINI_IMAGE_MODEL || "gemini-2.5-flash-image",
+  geminiTtsModel: process.env.GEMINI_TTS_MODEL || "gemini-2.5-flash-preview-tts",
+  geminiTtsVoice: process.env.GEMINI_TTS_VOICE || "Orus",
   geminiBaseUrl: (process.env.GEMINI_BASE_URL || "https://generativelanguage.googleapis.com/v1beta").replace(/\/$/, ""),
   imageProvider: (process.env.IMAGE_PROVIDER || "gemini").toLowerCase(),
   imageStylePreset: (process.env.IMAGE_STYLE_PRESET || "cyber").toLowerCase(),

@@ -9,6 +9,7 @@ const { scheduleStateWrite } = require("../core/state");
 const { storeUsage } = require("./reply");
 const { createTelegraphArticle } = require("./telegraph");
 const { generateCoverImage } = require("./imageGenerator");
+const { generatePostAudio } = require("./tts");
 
 const FORMAT_SYSTEM_PROMPT = `Ты — профессиональный редактор Telegram-канала. Твоя задача — взять черновик поста от автора и сделать его разметку идеальной для публикации, строго сохраняя при этом оригинальный текст, структуру и стиль автора.
 
@@ -767,8 +768,9 @@ async function handlePostCommand(ctx, bot, config, msg, state = null) {
   const rawText = (msg.text || caption).trim();
   const isPostRaw = rawText.startsWith("/postraw") || rawText.startsWith("/post_raw");
   const isPostLink = rawText.startsWith("/postlink") || rawText.startsWith("/post_link");
+  const isPostAudio = rawText.startsWith("/postaudio") || rawText.startsWith("/post_audio");
   const isArticleCmd = rawText.startsWith("/article") || rawText.startsWith("/postarticle") || rawText.startsWith("/post_article");
-  const isPost = rawText.startsWith("/post") && !isPostLink && !isArticleCmd;
+  const isPost = rawText.startsWith("/post") && !isPostLink && !isPostAudio && !isArticleCmd;
 
   if (!isPost) return false;
 
@@ -936,8 +938,146 @@ async function handleLinkPost(ctx, bot, config, url, state = null) {
   }
 }
 
+function extractVoiceOverride(text) {
+  const match = String(text || "").match(/^\[voice:([a-zA-Z0-9_-]+)\]\s*/i);
+  if (!match) return { voice: null, text: String(text || "").trim() };
+  return { voice: match[1], text: String(text || "").slice(match[0].length).trim() };
+}
+
+async function handleTtsPreviewCommand(ctx, bot, config, msg, state = null) {
+  const caption = msg.caption || "";
+  const rawText = (msg.text || caption).trim();
+  const isTts = /^\/(?:tts|audio)(?:\s|$)/i.test(rawText);
+  if (!isTts) return false;
+
+  const afterCmd = rawText.replace(/^\/(?:tts|audio)\s*/i, "").trim();
+  const { voice, text: draftText } = extractVoiceOverride(afterCmd);
+
+  if (!draftText) {
+    await ctx.reply(
+      "❌ Текст пуст! Напишите текст после команды, например:\n" +
+      "`/tts Краткая новость для проверки голоса`\n" +
+      "Можно указать голос: `/tts [voice:Charon] Текст...` (Orus, Charon, Puck, Fenrir, Kore, Aoede)"
+    );
+    return true;
+  }
+
+  const statusMsg = await ctx.reply("🎙 Готовлю разговорный скрипт и озвучиваю через Gemini TTS...");
+
+  try {
+    const audio = await generatePostAudio({
+      postText: draftText,
+      config,
+      state,
+      voice
+    });
+
+    const performer = config.channelUsername ? `@${config.channelUsername.replace(/^@/, "")}` : "Dump Assistant";
+    await ctx.replyWithAudio(new InputFile(audio.buffer, audio.fileName), {
+      title: audio.title,
+      performer,
+      duration: audio.durationSec,
+      caption: `🎧 Предпросмотр аудио (голос: ${audio.voice})`
+    });
+
+    await ctx.api.deleteMessage(ctx.chat.id, statusMsg.message_id).catch(() => {});
+  } catch (err) {
+    logger.error(`[TTS Preview] Error: ${err.message}`);
+    await ctx.api.editMessageText(
+      ctx.chat.id,
+      statusMsg.message_id,
+      `❌ Ошибка генерации аудио: ${err.message}`
+    );
+  }
+
+  return true;
+}
+
+async function handlePostAudioCommand(ctx, bot, config, msg, state = null) {
+  const caption = msg.caption || "";
+  const rawText = (msg.text || caption).trim();
+  const isRaw = rawText.startsWith("/postaudioraw") || rawText.startsWith("/post_audio_raw");
+  const isPostAudio = isRaw || rawText.startsWith("/postaudio") || rawText.startsWith("/post_audio");
+
+  if (!isPostAudio) return false;
+
+  let commandLength = 10;
+  if (rawText.startsWith("/postaudioraw")) commandLength = 13;
+  else if (rawText.startsWith("/post_audio_raw")) commandLength = 15;
+  else if (rawText.startsWith("/post_audio")) commandLength = 11;
+
+  const afterCmd = rawText.slice(commandLength).trim();
+  const { voice, text: initialText } = extractVoiceOverride(afterCmd);
+
+  if (!initialText) {
+    await ctx.reply("❌ Текст поста пуст! Напишите текст после `/postaudio` (можно прикрепить фото).");
+    return true;
+  }
+
+  const statusMsg = await ctx.reply("✍️ Публикую пост в канал и готовлю аудиоверсию...");
+
+  try {
+    let postText = initialText;
+    if (!isRaw) {
+      postText = await reformatPostWithLlm(config, postText, state);
+    }
+
+    const { result, postLink } = await publishToChannel(bot, config, postText, msg);
+
+    await ctx.api.editMessageText(
+      ctx.chat.id,
+      statusMsg.message_id,
+      "🎙 Пост опубликован! Генерирую живую аудиоверсию через Gemini TTS..."
+    ).catch(() => {});
+
+    let audioStatus = "";
+    try {
+      const audio = await generatePostAudio({
+        postText,
+        config,
+        state,
+        voice
+      });
+
+      const performer = config.channelUsername ? `@${config.channelUsername.replace(/^@/, "")}` : "Dump Assistant";
+      await withRetryOnRateLimit(() =>
+        bot.api.sendAudio(config.channelChatId, new InputFile(audio.buffer, audio.fileName), {
+          title: audio.title,
+          performer,
+          duration: audio.durationSec,
+          caption: "🎧 Аудиоверсия поста",
+          reply_parameters: { message_id: result.message_id },
+          disable_notification: true
+        })
+      );
+      audioStatus = `\n🎧 <b>Аудиоверсия:</b> прикреплена тихим плеером (голос: ${escapeHtml(audio.voice)})`;
+    } catch (ttsErr) {
+      logger.error(`[PostAudio] TTS generation/send failed: ${ttsErr.message}`);
+      audioStatus = `\n⚠️ <b>Аудиоверсия не создана:</b> ${escapeHtml(ttsErr.message)}`;
+    }
+
+    await ctx.api.editMessageText(
+      ctx.chat.id,
+      statusMsg.message_id,
+      `✅ <b>Пост опубликован в канале!</b>\nСсылка: ${escapeHtml(postLink)}${audioStatus}`,
+      { parse_mode: "HTML" }
+    );
+  } catch (err) {
+    logger.error(`[PostAudio] Failed: ${err.message}`);
+    await ctx.api.editMessageText(
+      ctx.chat.id,
+      statusMsg.message_id,
+      `❌ Ошибка публикации: ${err.message}`
+    );
+  }
+
+  return true;
+}
+
 module.exports = {
   handlePostCommand,
+  handlePostAudioCommand,
+  handleTtsPreviewCommand,
   handleArticleCommand,
   createAndPublishArticle,
   generateArticleWithLlm,

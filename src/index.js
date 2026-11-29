@@ -179,6 +179,8 @@ bot.start({
       const adminCommands = [
         { command: "status", description: "Показать текущий статус и настройки бота" },
         { command: "post", description: "Опубликовать пост в канал" },
+        { command: "postaudio", description: "Опубликовать пост + аудиоверсия (Gemini TTS)" },
+        { command: "tts", description: "Проверить озвучку текста в ЛС (без публикации)" },
         { command: "article", description: "Опубликовать статью на Telegraph (Instant View)" },
         { command: "on", description: "Включить автоответы" },
         { command: "off", description: "Выключить автоответы" },
