@@ -12,6 +12,12 @@ A smart AI assistant for Telegram channels and discussion groups. The bot reads 
 
 By default, the project is configured to use the Gemini cloud model. OpenAI and local Ollama models remain supported alternatives.
 
+## Video Presentation
+
+[![Watch Dump Assistant Bot Video Presentation](assets/presentation_poster.jpg)](https://alevoldon.github.io/Dump-Assistant-Bot/#demo)
+
+> 🎬 **Full 80-second overview** (English Gemini TTS voiceover + Russian subtitles): [Watch on the website](https://alevoldon.github.io/Dump-Assistant-Bot/#demo) · [Download MP4 (4.1 MB)](https://github.com/ALEVOLDON/Dump-Assistant-Bot/releases/download/v0.8.0/presentation.mp4)
+
 ## Features
 
 - **🎙 Audio Post Versions (`/postaudio` & `/tts`):** Experimental Gemini 2.5 Flash TTS integration that rewrites posts into natural spoken podcast scripts, synthesizes lifelike Russian speech, encodes to MP3 via `ffmpeg` (with WAV fallback), and attaches a silent audio player right under the channel post.

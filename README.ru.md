@@ -12,6 +12,12 @@
 
 По умолчанию проект настроен на облачную модель Gemini. OpenAI и локальная Ollama-модель остаются поддерживаемыми альтернативами.
 
+## Видеопрезентация
+
+[![Смотреть видеопрезентацию Dump Assistant Bot](assets/presentation_poster.jpg)](https://alevoldon.github.io/Dump-Assistant-Bot/#demo)
+
+> 🎬 **Полный обзор за 80 секунд** (английская озвучка Gemini TTS + русские субтитры): [Смотреть на сайте](https://alevoldon.github.io/Dump-Assistant-Bot/#demo) · [Скачать MP4 (4.1 МБ)](https://github.com/ALEVOLDON/Dump-Assistant-Bot/releases/download/v0.8.0/presentation.mp4)
+
 ## Возможности
 
 - **🎙 Аудиоверсии постов (`/postaudio` и `/tts`):** экспериментальная интеграция с Gemini 2.5 Flash TTS — переписывает пост в живой разговорный скрипт, озвучивает естественным голосом, кодирует в MP3 через `ffmpeg` (с фолбэком на WAV) и прикрепляет тихим аудио-плеером сразу под постом в канале.
