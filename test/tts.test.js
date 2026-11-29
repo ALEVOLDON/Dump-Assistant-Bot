@@ -234,4 +234,26 @@ describe("Gemini TTS Service & /postaudio /tts Commands", () => {
       globalThis.fetch = originalFetch;
     }
   });
+
+  it("skips auto-commenting on bot's own audio version posts", async () => {
+    const { createAutoCommentHandler } = require("../src/services/autoComment");
+    let called = false;
+    const { maybeReplyToPost } = createAutoCommentHandler({
+      config: {},
+      state: { autoReplyEnabled: true },
+      rememberMessage: () => { called = true; },
+      trimReply: (_c, t) => t,
+      isRecoverableLlmError: () => false,
+      storeUsage: () => {}
+    });
+
+    await maybeReplyToPost({
+      message: {
+        message_id: 999,
+        audio: { file_id: "abc" },
+        caption: "🎧 Аудиоверсия поста"
+      }
+    });
+    assert.equal(called, false);
+  });
 });

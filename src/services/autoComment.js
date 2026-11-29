@@ -23,6 +23,12 @@ function createAutoCommentHandler({ config, state, rememberMessage, trimReply, i
   async function maybeReplyToPost(ctx) {
     if (!state.autoReplyEnabled) return;
     const message = ctx.message || ctx.msg;
+    if (!message) return;
+    // Не комментируем собственные аудиоверсии постов (sendAudio)
+    if (message.audio && /^🎧\s*Аудиоверсия поста/i.test(String(message.caption || "").trim())) {
+      logger.debug(`[AutoComment] Skipping audio version post: ${message.message_id}`);
+      return;
+    }
     const text = extractText(message);
     if (!text) return;
 
