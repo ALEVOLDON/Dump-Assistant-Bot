@@ -490,7 +490,7 @@ async function publishToChannel(bot, config, postText, msg, customMedia = null, 
       let textWithMedia = htmlContent;
       let previewUrl = targetYoutubeUrl || sourceUrl;
       if (previewUrl && !targetYoutubeUrl) {
-        textWithMedia = `<a href="${previewUrl}">&#160;</a>${htmlContent}`;
+        textWithMedia = `<a href="${escapeHtml(previewUrl)}">&#160;</a>${htmlContent}`;
       }
 
       result = await withRetryOnRateLimit(() =>
@@ -563,16 +563,30 @@ function extractArticleMetadata(markdown) {
   return { title, teaser, imagePrompt, hashtags, cleanMarkdown };
 }
 
+function escapeHtml(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
 function buildArticleAnnouncement(meta, articleUrl) {
   const { title, teaser, hashtags } = meta;
-  const headline = title ? `📰 <b>${title}</b>` : "📰 <b>Новая статья</b>";
+  const headline = title ? `📰 <b>${escapeHtml(title)}</b>` : "📰 <b>Новая статья</b>";
   let post = `${headline}\n\n`;
   if (teaser) {
-    post += `${teaser}\n\n`;
+    const teaserHtml = markdownToHtml(teaser, false)
+      .replace(/<img[^>]*>/gi, "")
+      .replace(/<video[^>]*>/gi, "")
+      .trim();
+    if (teaserHtml) {
+      post += `${teaserHtml}\n\n`;
+    }
   }
-  post += `👉 <a href="${articleUrl}">Читать полностью в Instant View ⚡️</a>`;
+  post += `👉 <a href="${escapeHtml(articleUrl)}">Читать полностью в Instant View ⚡️</a>`;
   if (hashtags) {
-    post += `\n\n${hashtags}`;
+    post += `\n\n${escapeHtml(hashtags)}`;
   }
   return { post, title };
 }
@@ -610,7 +624,7 @@ async function createAndPublishArticle(bot, config, articleMarkdown, msg, state 
     // 1. Если пользователь сам прикрепил фото, используем его
     result = await withRetryOnRateLimit(() =>
       bot.api.sendPhoto(channelChatId, mediaFileId, {
-        caption: announcementText,
+        caption: truncateHtmlSafely(announcementText, 1024),
         parse_mode: "HTML"
       })
     );
@@ -630,7 +644,7 @@ async function createAndPublishArticle(bot, config, articleMarkdown, msg, state 
     if (cover && cover.buffer) {
       result = await withRetryOnRateLimit(() =>
         bot.api.sendPhoto(channelChatId, new InputFile(cover.buffer, cover.fileName || "cover.png"), {
-          caption: announcementText,
+          caption: truncateHtmlSafely(announcementText, 1024),
           parse_mode: "HTML"
         })
       );
@@ -663,21 +677,30 @@ async function createAndPublishArticle(bot, config, articleMarkdown, msg, state 
   };
 }
 
-async function handleArticleCommand(ctx, bot, config, msg, state = null) {
+async function handleArticleCommand(ctx, bot, config, msg, state = null, options = {}) {
+  const { forcedDraftText = null, isRaw = null } = options || {};
   const caption = msg.caption || "";
   const rawText = (msg.text || caption).trim();
-  const isArticleRaw = rawText.startsWith("/articleraw") || rawText.startsWith("/article_raw");
-  const isArticle = rawText.startsWith("/article") || rawText.startsWith("/postarticle") || rawText.startsWith("/post_article");
+  const isArticleRaw = isRaw !== null
+    ? Boolean(isRaw)
+    : (rawText.startsWith("/articleraw") || rawText.startsWith("/article_raw"));
+  const isArticle = forcedDraftText !== null ||
+    rawText.startsWith("/article") ||
+    rawText.startsWith("/postarticle") ||
+    rawText.startsWith("/post_article");
 
   if (!isArticle) return false;
 
-  let commandLength = 8;
-  if (rawText.startsWith("/articleraw")) commandLength = 11;
-  else if (rawText.startsWith("/article_raw")) commandLength = 12;
-  else if (rawText.startsWith("/postarticle")) commandLength = 12;
-  else if (rawText.startsWith("/post_article")) commandLength = 13;
+  let draftText = forcedDraftText !== null ? String(forcedDraftText).trim() : "";
+  if (forcedDraftText === null) {
+    let commandLength = 8;
+    if (rawText.startsWith("/articleraw")) commandLength = 11;
+    else if (rawText.startsWith("/article_raw")) commandLength = 12;
+    else if (rawText.startsWith("/postarticle")) commandLength = 12;
+    else if (rawText.startsWith("/post_article")) commandLength = 13;
 
-  let draftText = rawText.slice(commandLength).trim();
+    draftText = rawText.slice(commandLength).trim();
+  }
   if (!draftText) {
     await ctx.reply("❌ Текст статьи пуст! Напишите черновик статьи после команды, например:\n`/article Заголовок и текст статьи...`");
     return true;
@@ -709,16 +732,16 @@ async function handleArticleCommand(ctx, bot, config, msg, state = null) {
     );
 
     let successMsg = `✅ <b>Статья успешно опубликована!</b>\n\n` +
-      `📰 <b>Заголовок:</b> ${title}\n` +
-      `🌐 <b>Telegraph (Instant View):</b> ${articleUrl}\n` +
-      `📢 <b>Пост в канале:</b> ${postLink}`;
+      `📰 <b>Заголовок:</b> ${escapeHtml(title)}\n` +
+      `🌐 <b>Telegraph (Instant View):</b> ${escapeHtml(articleUrl)}\n` +
+      `📢 <b>Пост в канале:</b> ${escapeHtml(postLink)}`;
 
     if (coverGenerated) {
       const providerLabel = coverProvider === "gemini" ? "Google Gemini" : "FLUX";
       successMsg += `\n🎨 <b>Обложка:</b> Сгенерирована нейросетью ${providerLabel}`;
     }
     if (hashtags) {
-      successMsg += `\n🏷 <b>Теги:</b> ${hashtags}`;
+      successMsg += `\n🏷 <b>Теги:</b> ${escapeHtml(hashtags)}`;
     }
 
     await ctx.api.editMessageText(
@@ -761,7 +784,7 @@ async function handlePostCommand(ctx, bot, config, msg, state = null) {
   if (postText.length > 3800) {
     logger.info(`[Publishing] Post length is ${postText.length} chars (>3800). Routing to Article mode...`);
     await ctx.reply("ℹ️ Текст слишком длинный для одного поста Telegram. Автоматически публикую его как статью (Instant View)...");
-    return handleArticleCommand(ctx, bot, config, msg, state);
+    return handleArticleCommand(ctx, bot, config, msg, state, { forcedDraftText: postText, isRaw: isPostRaw });
   }
 
   try {
@@ -830,7 +853,7 @@ async function handleLinkPost(ctx, bot, config, url, state = null) {
 
     let meta;
     try {
-      meta = await fetchUrlMetadata(url);
+      meta = await fetchUrlMetadata(url, config.urlFetchTimeoutMs);
     } catch (fetchErr) {
       logger.error(`[Publishing] URL fetch error: ${fetchErr.message}`);
     }
@@ -879,7 +902,7 @@ async function handleLinkPost(ctx, bot, config, url, state = null) {
 
     const { postLink, mediaSentSeparately, mediaTypeSent, mediaDeployed } = await publishToChannel(bot, config, postWithSource, ctx.message, customMedia, url);
 
-    let successMsg = `✅ Пост по ссылке успешно опубликован в канале!\nСсылка: ${postLink}`;
+    let successMsg = `✅ Пост по ссылке успешно опубликован в канале!\nСсылка: ${escapeHtml(postLink)}`;
     if (isYoutubeUrl(url)) {
       if (mediaTypeSent === "photo") {
         successMsg += `\n🎬 <b>Медиа:</b> Обложка видео YouTube (sendPhoto)`;
@@ -903,7 +926,8 @@ async function handleLinkPost(ctx, bot, config, url, state = null) {
     await ctx.api.editMessageText(
       ctx.chat.id,
       statusMsg.message_id,
-      successMsg
+      successMsg,
+      { parse_mode: "HTML" }
     );
     logger.info(`[Publishing] Link post successfully published for URL: ${url}`);
   } catch (err) {

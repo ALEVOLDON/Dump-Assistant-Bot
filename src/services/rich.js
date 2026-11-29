@@ -1,5 +1,4 @@
 const { marked } = require("marked");
-const config = require("../core/config");
 
 let currentIsRich = true;
 
@@ -70,8 +69,6 @@ const renderer = {
 // Настройка marked
 marked.use({
   renderer,
-  mangle: false,
-  headerIds: false,
   breaks: true
 });
 

@@ -2,6 +2,27 @@ const { logger } = require("../core/logger");
 const { scheduleStateWrite } = require("../core/state");
 
 const TELEGRAPH_API_BASE = "https://api.telegra.ph";
+const TELEGRAPH_TIMEOUT_MS = 15000;
+
+async function fetchJsonWithTimeout(url, options, timeoutMs = TELEGRAPH_TIMEOUT_MS) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(url, { ...options, signal: controller.signal });
+    if (!response.ok) {
+      const text = await response.text().catch(() => "");
+      throw new Error(`Telegraph HTTP ${response.status}: ${text.slice(0, 200)}`);
+    }
+    return await response.json();
+  } catch (err) {
+    if (err.name === "AbortError") {
+      throw new Error(`Telegraph API timeout after ${timeoutMs}ms`);
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 const ALLOWED_TAGS = new Set([
   "a", "aside", "b", "blockquote", "br", "code", "em", "figcaption",
@@ -147,13 +168,13 @@ function htmlToTelegraphNodes(html) {
  * Получает или создает токен Telegraph аккаунта для бота.
  */
 async function getOrCreateTelegraphToken(config, state) {
-  if (state.telegraph_access_token) {
+  if (state?.telegraph_access_token) {
     return state.telegraph_access_token;
   }
 
-  const shortName = config.channelUsername ? config.channelUsername.replace("@", "").slice(0, 32) : "DumpAssistant";
-  const authorName = config.channelUsername || "Dump Assistant";
-  const authorUrl = config.channelUsername ? `https://t.me/${config.channelUsername.replace("@", "")}` : "";
+  const shortName = config?.channelUsername ? config.channelUsername.replace("@", "").slice(0, 32) : "DumpAssistant";
+  const authorName = config?.channelUsername || "Dump Assistant";
+  const authorUrl = config?.channelUsername ? `https://t.me/${config.channelUsername.replace("@", "")}` : "";
 
   logger.info(`[Telegraph] Creating new Telegraph account: short_name=${shortName}`);
   
@@ -165,23 +186,26 @@ async function getOrCreateTelegraphToken(config, state) {
     params.append("author_url", authorUrl);
   }
 
-  const response = await fetch(`${TELEGRAPH_API_BASE}/createAccount`, {
+  const data = await fetchJsonWithTimeout(`${TELEGRAPH_API_BASE}/createAccount`, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: params.toString()
   });
 
-  const data = await response.json();
   if (!data.ok || !data.result?.access_token) {
     throw new Error(`Failed to create Telegraph account: ${data.error || "unknown error"}`);
   }
 
-  state.telegraph_access_token = data.result.access_token;
-  state.telegraph_auth_url = data.result.auth_url;
-  scheduleStateWrite(config.statePath, state);
+  if (state) {
+    state.telegraph_access_token = data.result.access_token;
+    state.telegraph_auth_url = data.result.auth_url;
+    if (config?.statePath) {
+      scheduleStateWrite(config.statePath, state);
+    }
+  }
 
   logger.info("[Telegraph] Account successfully created and token stored.");
-  return state.telegraph_access_token;
+  return data.result.access_token;
 }
 
 /**
@@ -217,13 +241,12 @@ async function createTelegraphArticle({ title, htmlContent, authorName, authorUr
     return_content: false
   };
 
-  const response = await fetch(`${TELEGRAPH_API_BASE}/createPage`, {
+  const data = await fetchJsonWithTimeout(`${TELEGRAPH_API_BASE}/createPage`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body)
   });
 
-  const data = await response.json();
   if (!data.ok || !data.result?.url) {
     throw new Error(`Ошибка Telegraph API при создании страницы: ${data.error || "Неизвестная ошибка"}`);
   }
