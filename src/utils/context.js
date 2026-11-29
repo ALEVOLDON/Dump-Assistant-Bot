@@ -3,7 +3,10 @@ const { isOwner, isChannelOwner } = require("./access");
 const { sanitizeText } = require("./message");
 
 async function getPostContext(config, posts, message, commentText) {
-  const threadId = message.message_thread_id || message.reply_to_message?.message_thread_id;
+  const threadId =
+    message.message_thread_id ||
+    message.reply_to_message?.message_thread_id ||
+    message.reply_to_message?.message_id;
   let postText = null;
   let postUrls = [];
 

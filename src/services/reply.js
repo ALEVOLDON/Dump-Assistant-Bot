@@ -3,8 +3,11 @@ const { sendRichMessageWithFallback } = require("./rich");
 const { analyzeMessage } = require("../utils/analysis");
 const { getPostContext, buildUserPrompt } = require("../utils/context");
 const { getThreadKey, sanitizeText, extractText } = require("../utils/message");
+const { storeRelayTarget } = require("../utils/relay");
 const { scheduleStateWrite } = require("../core/state");
 const { logger } = require("../core/logger");
+
+const MAX_STORED_THREADS = 500;
 
 function trimReply(config, text) {
   const s = (text || "")
@@ -120,6 +123,11 @@ function createReplyHandler({ config, state, posts, promptText, bot, rememberMes
           parse_mode: "HTML",
           disable_notification: false
         })
+        .then((sent) => {
+          if (sent?.message_id && fromId) {
+            storeRelayTarget(config.statePath, state, sent.message_id, fromId);
+          }
+        })
         .catch((e) => logger.error(`Notify Error: ${e.message}`));
     }
 
@@ -129,6 +137,13 @@ function createReplyHandler({ config, state, posts, promptText, bot, rememberMes
       lastReason: result?.reason || "forced_or_fallback",
       lastRisk: result?.risk || "low"
     };
+    const threadEntries = Object.entries(state.threads);
+    if (threadEntries.length > MAX_STORED_THREADS) {
+      threadEntries
+        .sort((a, b) => (a[1]?.lastReplyAt || 0) - (b[1]?.lastReplyAt || 0))
+        .slice(0, threadEntries.length - MAX_STORED_THREADS)
+        .forEach(([key]) => delete state.threads[key]);
+    }
     scheduleStateWrite(config.statePath, state);
   }
 

@@ -111,6 +111,7 @@ function registerMessageHandlers(bot, deps) {
         }
 
         try {
+          const esc = (s) => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
           const header = `📨 Обращение от ${username} (ID: ${fromId})`;
           if (msg.text) {
             const sent = await bot.api.sendMessage(primaryOwnerId, `${header}:\n\n${msg.text}`);
@@ -119,8 +120,8 @@ function registerMessageHandlers(bot, deps) {
           } else {
             const sent = await bot.api.sendMessage(
               primaryOwnerId,
-              `${header}\n_Для ответа сделайте Reply (Ответить) на ЭТО сообщение_`,
-              { parse_mode: "Markdown" }
+              `${esc(header)}\n<i>Для ответа сделайте Reply (Ответить) на ЭТО сообщение</i>`,
+              { parse_mode: "HTML" }
             );
             storeRelayTarget(config.statePath, state, sent.message_id, fromId);
             await ctx.copyMessage(primaryOwnerId);
@@ -136,12 +137,13 @@ function registerMessageHandlers(bot, deps) {
 
       // Режим 2: Спонтанное сообщение в ЛС (гость просто написал текст)
       const channel = (config.channelUsername || "dump_dump").replace(/^@/, "");
+      const escChannel = channel.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
       await ctx.reply(
-        `Я помогаю с ответами в комментариях под постами канала [@${channel}](https://t.me/${channel}).\n\n` +
+        `Я помогаю с ответами в комментариях под постами канала <a href="https://t.me/${escChannel}">@${escChannel}</a>.\n\n` +
         `• Чтобы задать вопрос по теме публикации, перейдите в канал и откройте комментарии к нужному посту.\n` +
         `• Если вы хотите передать личное сообщение автору — нажмите кнопку ниже:`,
         {
-          parse_mode: "Markdown",
+          parse_mode: "HTML",
           disable_web_page_preview: true,
           reply_markup: new InlineKeyboard()
             .url("📢 Перейти в канал", `https://t.me/${channel}`)
@@ -158,7 +160,7 @@ function registerMessageHandlers(bot, deps) {
             contentSnippet,
             "Отправлена подсказка по комментариям канала и кнопка связи с админом"
           );
-          const auditMsg = await bot.api.sendMessage(primaryOwnerId, auditText, { parse_mode: "Markdown" });
+          const auditMsg = await bot.api.sendMessage(primaryOwnerId, auditText, { parse_mode: "HTML" });
           // Сохраняем связку: если владелец сделает Reply на аудит-сообщение, ответ уйдет гостю
           storeRelayTarget(config.statePath, state, auditMsg.message_id, fromId);
           logger.info(`[Audit DM] Отправлен аудит владельцу для гостя ${anonymizeId(fromId)}`);

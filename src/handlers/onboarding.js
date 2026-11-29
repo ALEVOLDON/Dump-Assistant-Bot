@@ -12,8 +12,27 @@ const PENDING_TTL_MS = 15 * 60 * 1000; // 15 минут
 const auditCooldowns = new Map();
 const AUDIT_COOLDOWN_MS = 60 * 1000; // 1 минута на пользователя
 
+function escapeHtml(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function pruneMap(map, ttlMs, maxSize = 500) {
+  if (map.size <= maxSize) return;
+  const now = Date.now();
+  for (const [key, ts] of map.entries()) {
+    if (now - ts > ttlMs) {
+      map.delete(key);
+    }
+  }
+}
+
 function setPendingContact(userId) {
   pendingAdminContacts.set(userId, Date.now());
+  pruneMap(pendingAdminContacts, PENDING_TTL_MS);
 }
 
 function isPendingContact(userId) {
@@ -37,6 +56,7 @@ function shouldSendAudit(userId, cooldownMs = AUDIT_COOLDOWN_MS) {
     return false;
   }
   auditCooldowns.set(userId, now);
+  pruneMap(auditCooldowns, Math.max(cooldownMs, AUDIT_COOLDOWN_MS));
   return true;
 }
 
@@ -44,10 +64,10 @@ function formatAuditMessage(fromUser, userText, botReplySummary) {
   const username = fromUser.username ? `@${fromUser.username}` : (fromUser.first_name || "Пользователь");
   const userId = fromUser.id;
   return [
-    `📋 [Audit DM] от ${username} (ID: ${userId})`,
-    `👤 Сообщение: "${userText}"`,
-    `🤖 Действие бота: ${botReplySummary}`,
-    `\n_Чтобы ответить пользователю, сделайте Reply (Ответить) на это сообщение._`
+    `📋 [Audit DM] от ${escapeHtml(username)} (ID: ${escapeHtml(userId)})`,
+    `👤 Сообщение: "${escapeHtml(userText)}"`,
+    `🤖 Действие бота: ${escapeHtml(botReplySummary)}`,
+    `\n<i>Чтобы ответить пользователю, сделайте Reply (Ответить) на это сообщение.</i>`
   ].join("\n");
 }
 
@@ -57,9 +77,9 @@ function getChannelUrl(channelUsername) {
 }
 
 function getGuestWelcomeText(channelUsername) {
-  const channel = (channelUsername || "dump_dump").replace(/^@/, "");
+  const channel = escapeHtml((channelUsername || "dump_dump").replace(/^@/, ""));
   return [
-    `👋 Привет! Я AI-ассистент канала [@${channel}](https://t.me/${channel}).`,
+    `👋 Привет! Я AI-ассистент канала <a href="https://t.me/${channel}">@${channel}</a>.`,
     ``,
     `Здесь публикуются разборы, ссылки и материалы по IT и технологиям. Я помогаю отвечать на вопросы читателей прямо в обсуждениях публикаций.`,
     ``,
@@ -68,26 +88,26 @@ function getGuestWelcomeText(channelUsername) {
 }
 
 function getGuestAboutText(channelUsername) {
-  const channel = (channelUsername || "dump_dump").replace(/^@/, "");
+  const channel = escapeHtml((channelUsername || "dump_dump").replace(/^@/, ""));
   return [
-    `ℹ️ *Что умеет ассистент:*`,
+    `ℹ️ <b>Что умеет ассистент:</b>`,
     ``,
-    `• *Отвечать в комментариях*: в обсуждениях под постами [@${channel}](https://t.me/${channel}) я отвечаю на вопросы, объясняю технические термины и цитирую факты из статей.`,
-    `• *Разбирать ссылки*: читаю содержимое веб-страниц, упомянутых в публикациях, и даю краткую выжимку.`,
-    `• *Связывать с автором*: если у вас есть предложение или вопрос создателю канала — используйте кнопку «Написать админу».`,
+    `• <b>Отвечать в комментариях</b>: в обсуждениях под постами <a href="https://t.me/${channel}">@${channel}</a> я отвечаю на вопросы, объясняю технические термины и цитирую факты из статей.`,
+    `• <b>Разбирать ссылки</b>: читаю содержимое веб-страниц, упомянутых в публикациях, и даю краткую выжимку.`,
+    `• <b>Связывать с автором</b>: если у вас есть предложение или вопрос создателю канала — используйте кнопку «Написать админу».`,
     ``,
-    `💡 *Основная работа бота происходит в комментариях к постам канала.*`
+    `💡 <b>Основная работа бота происходит в комментариях к постам канала.</b>`
   ].join("\n");
 }
 
 function getGuestAskText(channelUsername) {
-  const channel = (channelUsername || "dump_dump").replace(/^@/, "");
+  const channel = escapeHtml((channelUsername || "dump_dump").replace(/^@/, ""));
   return [
-    `❓ *Как задать вопрос:*`,
+    `❓ <b>Как задать вопрос:</b>`,
     ``,
     `ИИ-ассистент лучше всего ориентируется в контексте конкретных тем, поэтому ответы работают в комментариях канала:`,
     ``,
-    `1. Откройте канал [@${channel}](https://t.me/${channel}).`,
+    `1. Откройте канал <a href="https://t.me/${channel}">@${channel}</a>.`,
     `2. Найдите нужный пост и откройте «Комментарии».`,
     `3. Задайте ваш вопрос (или упомяните @бот). Я отвечу с учётом темы публикации!`,
     ``,
@@ -97,33 +117,33 @@ function getGuestAskText(channelUsername) {
 
 function getGuestContactText() {
   return [
-    `✍️ *Связь с администратором канала*`,
+    `✍️ <b>Связь с администратором канала</b>`,
     ``,
     `Напишите ваше сообщение следующим ответом в этот чат (можно прикрепить текст или медиа).`,
     `Я сразу передам его автору канала.`,
     ``,
-    `_Для отмены нажмите кнопку ниже._`
+    `<i>Для отмены нажмите кнопку ниже.</i>`
   ].join("\n");
 }
 
 function getOwnerWelcomeText(config, state) {
   const autoReply = state?.autoReplyEnabled ? "🟢 Включены" : "🔴 Выключены";
   return [
-    `👑 *Панель управления Dump Assistant*`,
+    `👑 <b>Панель управления Dump Assistant</b>`,
     ``,
     `Вы авторизованы как владелец бота.`,
     `Автоответы в комментариях: ${autoReply}`,
-    `Провайдер LLM: \`${config.llmProvider}\` (${config.activeLlmModel})`,
+    `Провайдер LLM: <code>${escapeHtml(config.llmProvider)}</code> (${escapeHtml(config.activeLlmModel)})`,
     ``,
-    `*Основные команды:*`,
-    `• \`/post <текст>\` — опубликовать пост в канал`,
-    `• \`/article <текст>\` — статья на Telegraph (Instant View)`,
-    `• \`/status\` — подробный статус и метрики`,
-    `• \`/on\` / \`/off\` — включить/выключить автоответы`,
-    `• \`/usage\` — статистика расхода токенов`,
-    `• \`/chatid\` — узнать ID текущего чата`,
+    `<b>Основные команды:</b>`,
+    `• <code>/post &lt;текст&gt;</code> — опубликовать пост в канал`,
+    `• <code>/article &lt;текст&gt;</code> — статья на Telegraph (Instant View)`,
+    `• <code>/status</code> — подробный статус и метрики`,
+    `• <code>/on</code> / <code>/off</code> — включить/выключить автоответы`,
+    `• <code>/usage</code> — статистика расхода токенов`,
+    `• <code>/chatid</code> — узнать ID текущего чата`,
     ``,
-    `_Чтобы ответить на сообщение пользователя, сделайте обычный Telegram Reply на пересланное уведомление._`
+    `<i>Чтобы ответить на сообщение пользователя, сделайте обычный Telegram Reply на пересланное уведомление.</i>`
   ].join("\n");
 }
 
@@ -176,7 +196,7 @@ function registerOnboardingHandlers(bot, deps) {
 
     if (isOwner(config, fromId)) {
       await ctx.reply(getOwnerWelcomeText(config, state), {
-        parse_mode: "Markdown",
+        parse_mode: "HTML",
         reply_markup: buildOwnerMainKeyboard(config.webAppUrl)
       });
       return;
@@ -186,7 +206,7 @@ function registerOnboardingHandlers(bot, deps) {
     clearPendingContact(fromId);
 
     await ctx.reply(getGuestWelcomeText(config.channelUsername), {
-      parse_mode: "Markdown",
+      parse_mode: "HTML",
       disable_web_page_preview: true,
       reply_markup: buildGuestMainKeyboard(config.channelUsername)
     });
@@ -208,7 +228,7 @@ function registerOnboardingHandlers(bot, deps) {
       clearPendingContact(fromId);
       try {
         await ctx.editMessageText(getGuestWelcomeText(config.channelUsername), {
-          parse_mode: "Markdown",
+          parse_mode: "HTML",
           disable_web_page_preview: true,
           reply_markup: buildGuestMainKeyboard(config.channelUsername)
         });
@@ -222,7 +242,7 @@ function registerOnboardingHandlers(bot, deps) {
       clearPendingContact(fromId);
       try {
         await ctx.editMessageText(getGuestAboutText(config.channelUsername), {
-          parse_mode: "Markdown",
+          parse_mode: "HTML",
           disable_web_page_preview: true,
           reply_markup: buildGuestAboutKeyboard(config.channelUsername)
         });
@@ -236,7 +256,7 @@ function registerOnboardingHandlers(bot, deps) {
       clearPendingContact(fromId);
       try {
         await ctx.editMessageText(getGuestAskText(config.channelUsername), {
-          parse_mode: "Markdown",
+          parse_mode: "HTML",
           disable_web_page_preview: true,
           reply_markup: buildGuestAskKeyboard(config.channelUsername)
         });
@@ -250,12 +270,12 @@ function registerOnboardingHandlers(bot, deps) {
       setPendingContact(fromId);
       try {
         await ctx.editMessageText(getGuestContactText(), {
-          parse_mode: "Markdown",
+          parse_mode: "HTML",
           reply_markup: buildGuestCancelKeyboard()
         });
       } catch (e) {
         await ctx.reply(getGuestContactText(), {
-          parse_mode: "Markdown",
+          parse_mode: "HTML",
           reply_markup: buildGuestCancelKeyboard()
         });
       }
@@ -266,7 +286,7 @@ function registerOnboardingHandlers(bot, deps) {
       clearPendingContact(fromId);
       try {
         await ctx.editMessageText(getGuestWelcomeText(config.channelUsername), {
-          parse_mode: "Markdown",
+          parse_mode: "HTML",
           disable_web_page_preview: true,
           reply_markup: buildGuestMainKeyboard(config.channelUsername)
         });
@@ -280,15 +300,15 @@ function registerOnboardingHandlers(bot, deps) {
       if (!isUserOwner) return;
       const u = state?.usage || { requests: 0, totalTokens: 0 };
       const statusText = [
-        `📊 *Текущий статус:*`,
+        `📊 <b>Текущий статус:</b>`,
         `• Автоответы: ${state.autoReplyEnabled ? "ON" : "OFF"}`,
-        `• Провайдер: ${config.llmProvider} (${config.activeLlmModel})`,
+        `• Провайдер: ${escapeHtml(config.llmProvider)} (${escapeHtml(config.activeLlmModel)})`,
         `• Запросов: ${u.requests}`,
         `• Токенов: ${u.totalTokens}`,
         `• Постов в кэше: ${posts?.cache ? Object.keys(posts.cache).length : 0}`
       ].join("\n");
 
-      await ctx.reply(statusText, { parse_mode: "Markdown" });
+      await ctx.reply(statusText, { parse_mode: "HTML" });
       return;
     }
   });
