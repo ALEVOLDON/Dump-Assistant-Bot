@@ -124,10 +124,9 @@ let currentAppLang = localStorage.getItem('app_lang') || 'en';
 const MODEL_PRESETS = {
   en: {
     gemini: [
-      { value: 'gemini-3.5-flash-lite', label: 'gemini-3.5-flash-lite (Recommended / Fast)' },
-      { value: 'gemini-3.6-flash', label: 'gemini-3.6-flash' },
-      { value: 'gemini-3.5-pro', label: 'gemini-3.5-pro (High Accuracy)' },
+      { value: 'gemini-flash-lite-latest', label: 'gemini-flash-lite-latest (Default / Fast)' },
       { value: 'gemini-2.5-flash', label: 'gemini-2.5-flash' },
+      { value: 'gemini-2.5-pro', label: 'gemini-2.5-pro (High Accuracy)' },
       { value: '__custom__', label: '✏️ Custom Model...' }
     ],
     openai: [
@@ -150,10 +149,9 @@ const MODEL_PRESETS = {
   },
   ru: {
     gemini: [
-      { value: 'gemini-3.5-flash-lite', label: 'gemini-3.5-flash-lite (Рекомендовано / Экономичная)' },
-      { value: 'gemini-3.6-flash', label: 'gemini-3.6-flash' },
-      { value: 'gemini-3.5-pro', label: 'gemini-3.5-pro (Высокая точность)' },
+      { value: 'gemini-flash-lite-latest', label: 'gemini-flash-lite-latest (По умолчанию / Быстрая)' },
       { value: 'gemini-2.5-flash', label: 'gemini-2.5-flash' },
+      { value: 'gemini-2.5-pro', label: 'gemini-2.5-pro (Высокая точность)' },
       { value: '__custom__', label: '✏️ Свой вариант...' }
     ],
     openai: [
@@ -228,7 +226,7 @@ function applyAppTranslations() {
 const API_BASE = '/api';
 
 let providerModels = {
-  gemini: 'gemini-3.5-flash-lite',
+  gemini: 'gemini-flash-lite-latest',
   openai: 'gpt-4o-mini',
   ollama: 'qwen2.5:3b-instruct'
 };
@@ -290,7 +288,10 @@ async function apiRequest(path, options = {}) {
 
   try {
     const response = await fetch(url, { ...options, headers });
-    const data = await response.json();
+    const contentType = response.headers.get('content-type') || '';
+    const data = contentType.includes('application/json')
+      ? await response.json()
+      : { error: `Server error (${response.status})` };
     if (!response.ok) throw new Error(data.error || `Error ${response.status}`);
     return data;
   } catch (error) {
@@ -404,8 +405,8 @@ async function loadStatus() {
     const currentModel = data.activeLlmModel || providerModels[elSelectProvider.value];
     renderModelDropdown(elSelectProvider.value, currentModel);
 
-    elInputMaxChars.value     = data.maxReplyChars || '';
-    elInputCooldown.value     = data.threadCooldownMs ? Math.round(data.threadCooldownMs / 1000) : '';
+    elInputMaxChars.value     = data.maxReplyChars ?? '';
+    elInputCooldown.value     = data.threadCooldownMs !== undefined ? Math.round(data.threadCooldownMs / 1000) : '';
 
     // Header updates
     const tgNow = getTg();
@@ -552,25 +553,29 @@ function markdownToHtml(md) {
   html = html.replace(/^###\s+(.+)$/gm, '<strong>$1</strong>');
   html = html.replace(/^##\s+(.+)$/gm, '<strong>$1</strong>');
   html = html.replace(/^#\s+(.+)$/gm, '<strong>$1</strong>');
+  // Parse links before italic/bold underscore rules so underscores in URLs are not mangled
+  const links = [];
+  html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (match, text, url) => {
+    const trimmedUrl = url.trim();
+    const lowerUrl = trimmedUrl.toLowerCase();
+    const isSafe = lowerUrl.startsWith('http://') || lowerUrl.startsWith('https://');
+    const safeHref = isSafe
+      ? trimmedUrl
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+      : '#';
+    const placeholder = `\u0000LINK_${links.length}\u0000`;
+    links.push(`<a href="${safeHref}" target="_blank" rel="noopener noreferrer" style="color:#7dd3fc;text-decoration:underline;">${text}</a>`);
+    return placeholder;
+  });
   html = html.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
   html = html.replace(/__([^_]+)__/g, '<b>$1</b>');
   html = html.replace(/\*([^*]+)\*/g, '<i>$1</i>');
   html = html.replace(/_([^_]+)_/g, '<i>$1</i>');
   html = html.replace(/`([^`]+)`/g, '<code style="background:rgba(0,0,0,0.3);border-radius:4px;padding:1px 5px;font-size:13px;">$1</code>');
-  html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (match, text, url) => {
-    const trimmedUrl = url.trim();
-    const lowerUrl = trimmedUrl.toLowerCase();
-    const isSafe = lowerUrl.startsWith('http://') || lowerUrl.startsWith('https://');
-    if (!isSafe) {
-      return `<a href="#" target="_blank" rel="noopener noreferrer" style="color:#7dd3fc;text-decoration:underline;">${text}</a>`;
-    }
-    const escapedUrl = trimmedUrl
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;');
-    return `<a href="${escapedUrl}" target="_blank" rel="noopener noreferrer" style="color:#7dd3fc;text-decoration:underline;">${text}</a>`;
-  });
+  html = html.replace(/\u0000LINK_(\d+)\u0000/g, (_, idx) => links[Number(idx)] || '');
   html = html.replace(/^[*-]\s+(.+)$/gm, '• $1');
 
   return html;
