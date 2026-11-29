@@ -1,8 +1,11 @@
-const LOG_LEVEL = process.env.LOG_LEVEL || "info";
+const LOG_LEVEL = (process.env.LOG_LEVEL || "info").toLowerCase();
 const logLevels = { error: 0, warn: 1, info: 2, debug: 3 };
+const currentLogLevel = Object.prototype.hasOwnProperty.call(logLevels, LOG_LEVEL)
+  ? logLevels[LOG_LEVEL]
+  : logLevels.info;
 
 function log(level, message, ...args) {
-  if (logLevels[level] <= logLevels[LOG_LEVEL]) {
+  if (logLevels[level] <= currentLogLevel) {
     const timestamp = new Date().toISOString().slice(11, 19);
     const prefix = `[${timestamp}][${level.toUpperCase()}]`;
     console.log(prefix, message, ...args);

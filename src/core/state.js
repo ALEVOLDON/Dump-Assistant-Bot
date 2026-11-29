@@ -48,7 +48,16 @@ function readState(filePath) {
 
 function writeState(filePath, state) {
   ensureDir(filePath);
-  fs.writeFileSync(filePath, JSON.stringify(state, null, 2));
+  const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
+  fs.writeFileSync(tmpPath, JSON.stringify(state, null, 2));
+  try {
+    fs.renameSync(tmpPath, filePath);
+  } catch (err) {
+    try {
+      fs.unlinkSync(tmpPath);
+    } catch {}
+    throw err;
+  }
 }
 
 let writeTimer = null;
@@ -60,8 +69,12 @@ function scheduleStateWrite(filePath, state, delayMs = 500) {
   pendingState = state;
   if (writeTimer) clearTimeout(writeTimer);
   writeTimer = setTimeout(() => {
-    writeState(pendingPath, pendingState);
     writeTimer = null;
+    try {
+      writeState(pendingPath, pendingState);
+    } catch (err) {
+      console.error("[State] Failed to write state:", err.message);
+    }
   }, delayMs);
 }
 

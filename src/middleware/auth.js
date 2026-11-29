@@ -43,7 +43,9 @@ function createAuthMiddleware({ config }) {
         .update(dataCheckString)
         .digest("hex");
 
-      if (calculatedHash !== hash) {
+      const calculatedBuf = Buffer.from(calculatedHash, "utf8");
+      const providedBuf = Buffer.from(hash, "utf8");
+      if (calculatedBuf.length !== providedBuf.length || !crypto.timingSafeEqual(calculatedBuf, providedBuf)) {
         return res.status(401).json({ error: "Unauthorized: Hash mismatch" });
       }
 

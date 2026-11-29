@@ -49,7 +49,7 @@ function createApiRouter({ config, state, posts, bot }) {
         activeLlmModel, 
         maxReplyChars, 
         threadCooldownMs 
-      } = req.body;
+      } = req.body || {};
 
       if (autoReplyEnabled !== undefined) {
         state.autoReplyEnabled = Boolean(autoReplyEnabled);
@@ -68,17 +68,33 @@ function createApiRouter({ config, state, posts, bot }) {
         }
         state.llmProvider = llmProvider;
         config.llmProvider = llmProvider;
+
+        // Если модель не передана явно, синхронизируем activeLlmModel с моделью выбранного провайдера
+        if (activeLlmModel === undefined) {
+          const defaultForProvider =
+            llmProvider === "gemini"
+              ? config.geminiModel
+              : llmProvider === "openai"
+                ? config.openAiModel
+                : config.ollamaModel;
+          state.activeLlmModel = defaultForProvider;
+          config.activeLlmModel = defaultForProvider;
+        }
       }
 
       if (activeLlmModel !== undefined) {
-        state.activeLlmModel = activeLlmModel;
-        config.activeLlmModel = activeLlmModel;
+        if (typeof activeLlmModel !== "string" || !activeLlmModel.trim()) {
+          return res.status(400).json({ error: "Invalid activeLlmModel" });
+        }
+        const trimmedModel = activeLlmModel.trim();
+        state.activeLlmModel = trimmedModel;
+        config.activeLlmModel = trimmedModel;
         if (config.llmProvider === "gemini") {
-          config.geminiModel = activeLlmModel;
+          config.geminiModel = trimmedModel;
         } else if (config.llmProvider === "openai") {
-          config.openAiModel = activeLlmModel;
+          config.openAiModel = trimmedModel;
         } else if (config.llmProvider === "ollama") {
-          config.ollamaModel = activeLlmModel;
+          config.ollamaModel = trimmedModel;
         }
       }
 
@@ -120,8 +136,8 @@ function createApiRouter({ config, state, posts, bot }) {
 
   // Автоформатирование черновика с помощью ИИ
   router.post("/reformat-post", async (req, res) => {
-    const { text } = req.body;
-    if (!text || !text.trim()) {
+    const { text } = req.body || {};
+    if (typeof text !== "string" || !text.trim()) {
       return res.status(400).json({ error: "Text is empty" });
     }
 
@@ -137,14 +153,14 @@ function createApiRouter({ config, state, posts, bot }) {
 
   // Генерация поста по ссылке с помощью ИИ
   router.post("/generate-post", async (req, res) => {
-    const { url } = req.body;
-    if (!url || !url.trim()) {
+    const { url } = req.body || {};
+    if (typeof url !== "string" || !url.trim()) {
       return res.status(400).json({ error: "URL is empty" });
     }
 
     try {
       logger.info(`[API] Fetching content for URL: ${url}`);
-      const content = await fetchUrlContent(url);
+      const content = await fetchUrlContent(url, config.urlFetchTimeoutMs);
       if (!content) {
         return res.status(400).json({ error: "Failed to extract web content from URL" });
       }
@@ -160,8 +176,8 @@ function createApiRouter({ config, state, posts, bot }) {
 
   // Публикация поста в канал
   router.post("/publish", async (req, res) => {
-    const { text } = req.body;
-    if (!text || !text.trim()) {
+    const { text } = req.body || {};
+    if (typeof text !== "string" || !text.trim()) {
       return res.status(400).json({ error: "Text is empty" });
     }
 

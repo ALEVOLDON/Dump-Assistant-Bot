@@ -121,7 +121,13 @@ bot.catch((error) => {
   logger.error("[BotError]", error.error);
 });
 
-function gracefulShutdown() {
+let httpServer = null;
+let isShuttingDown = false;
+
+async function gracefulShutdown(exitCode = 0) {
+  if (isShuttingDown) return;
+  isShuttingDown = true;
+
   logger.info("🔄 Сохраняю состояние перед остановкой...");
   try {
     flushStateWrite();
@@ -130,18 +136,32 @@ function gracefulShutdown() {
   } catch (error) {
     logger.error(`❌ Ошибка сохранения состояния: ${error.message}`);
   }
-  process.exit(0);
+
+  try {
+    await bot.stop();
+  } catch (error) {
+    logger.warn(`⚠️ Ошибка остановки бота: ${error.message}`);
+  }
+
+  if (httpServer) {
+    await new Promise((resolve) => {
+      httpServer.close(() => resolve());
+      setTimeout(resolve, 3000).unref();
+    });
+  }
+
+  process.exit(exitCode);
 }
 
-process.on("SIGINT", gracefulShutdown);
-process.on("SIGTERM", gracefulShutdown);
+process.on("SIGINT", () => gracefulShutdown(0));
+process.on("SIGTERM", () => gracefulShutdown(0));
 process.on("uncaughtException", (error) => {
   logger.error("❌ Uncaught Exception:", error);
-  gracefulShutdown();
+  gracefulShutdown(1);
 });
 process.on("unhandledRejection", (reason, promise) => {
   logger.error("❌ Unhandled Rejection at:", promise, "reason:", reason);
-  gracefulShutdown();
+  gracefulShutdown(1);
 });
 
 bot.start({
@@ -212,6 +232,6 @@ bot.start({
     }
     
     // Запуск HTTP API-сервера
-    startServer({ config, state, posts, bot });
+    httpServer = startServer({ config, state, posts, bot });
   }
 });
