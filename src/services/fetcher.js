@@ -286,6 +286,125 @@ function isTwitterUrl(urlString) {
   }
 }
 
+function pickFxTwitterMediaImage(tweetObj) {
+  if (!tweetObj) return null;
+  const allMedia = Array.isArray(tweetObj.media?.all) ? tweetObj.media.all : [];
+  const photoFromAll = allMedia.find((item) => item?.type === "photo" && item?.url)?.url;
+  const thumbFromAll = allMedia.find((item) => item?.thumbnail_url)?.thumbnail_url;
+
+  return (
+    tweetObj.media?.photos?.[0]?.url ||
+    tweetObj.media?.videos?.[0]?.thumbnail_url ||
+    photoFromAll ||
+    thumbFromAll ||
+    tweetObj.card?.image?.url ||
+    tweetObj.card?.thumbnail_url ||
+    tweetObj.card?.image_url ||
+    null
+  );
+}
+
+function parseFxTwitterResponse(data) {
+  const tweet = data?.tweet;
+  if (!tweet) return null;
+
+  const lines = [];
+  const authorName = tweet.author?.name || "";
+  const screenName = tweet.author?.screen_name || "";
+  if (authorName || screenName) {
+    lines.push(`АВТОР: ${authorName} (@${screenName})`);
+  }
+  if (tweet.text) lines.push(`ТЕКСТ:\n${tweet.text}`);
+
+  if (tweet.card?.title || tweet.card?.description) {
+    const cardParts = [tweet.card.title, tweet.card.description].filter(Boolean);
+    lines.push(`КАРТОЧКА:\n${cardParts.join("\n")}`);
+  }
+
+  if (tweet.quote) {
+    const qAuthorName = tweet.quote.author?.name || "";
+    const qScreenName = tweet.quote.author?.screen_name || "";
+    const qAuthorLabel = [qAuthorName, qScreenName ? `(@${qScreenName})` : ""].filter(Boolean).join(" ");
+    const qParts = [];
+    if (tweet.quote.text) qParts.push(tweet.quote.text.trim());
+    if (tweet.quote.card?.title || tweet.quote.card?.description) {
+      qParts.push([tweet.quote.card.title, tweet.quote.card.description].filter(Boolean).join(" — "));
+    }
+    if (qParts.length > 0) {
+      lines.push(`${qAuthorLabel ? `ЦИТИРУЕМЫЙ ТВИТ (${qAuthorLabel})` : "ЦИТИРУЕМЫЙ ТВИТ"}:\n${qParts.join("\n")}`);
+    }
+  }
+
+  if (tweet.created_at) lines.push(`ДАТА: ${tweet.created_at}`);
+  if (tweet.likes !== undefined && tweet.retweets !== undefined) {
+    lines.push(`СТАТИСТИКА: ❤️ ${tweet.likes} | 🔄 ${tweet.retweets}`);
+  }
+
+  const mediaUrl =
+    pickFxTwitterMediaImage(tweet) ||
+    pickFxTwitterMediaImage(tweet.quote) ||
+    null;
+
+  return {
+    text: lines.join("\n") || null,
+    ogImage: mediaUrl
+  };
+}
+
+function pickVxTwitterMediaImage(data) {
+  if (!data) return null;
+  const extended = Array.isArray(data.media_extended) ? data.media_extended : [];
+  const photoFromExtended = extended.find((item) => item?.type === "image" && item?.url)?.url;
+  const thumbFromExtended = extended.find((item) => item?.thumbnail_url)?.thumbnail_url;
+  const imageFromUrls = Array.isArray(data.mediaURLs)
+    ? data.mediaURLs.find((u) => typeof u === "string" && !/\.mp4(\?|$)/i.test(u))
+    : null;
+
+  return (
+    photoFromExtended ||
+    thumbFromExtended ||
+    imageFromUrls ||
+    data.card?.image_url ||
+    data.card?.image ||
+    data.image_url ||
+    null
+  );
+}
+
+function parseVxTwitterResponse(data) {
+  if (!data || typeof data !== "object") return null;
+
+  const lines = [];
+  if (data.user_name || data.user_screen_name) {
+    lines.push(`АВТОР: ${data.user_name || ""} (@${data.user_screen_name || ""})`);
+  }
+  if (data.text) lines.push(`ТЕКСТ:\n${data.text}`);
+
+  if (data.qrt) {
+    const qAuthorLabel = [data.qrt.user_name, data.qrt.user_screen_name ? `(@${data.qrt.user_screen_name})` : ""]
+      .filter(Boolean)
+      .join(" ");
+    if (data.qrt.text) {
+      lines.push(`${qAuthorLabel ? `ЦИТИРУЕМЫЙ ТВИТ (${qAuthorLabel})` : "ЦИТИРУЕМЫЙ ТВИТ"}:\n${data.qrt.text.trim()}`);
+    }
+  }
+
+  if (data.date) lines.push(`ДАТА: ${data.date}`);
+  if (data.likes !== undefined && data.retweets !== undefined) {
+    lines.push(`СТАТИСТИКА: ❤️ ${data.likes} | 🔄 ${data.retweets}`);
+  }
+
+  const mediaUrl =
+    pickVxTwitterMediaImage(data) ||
+    pickVxTwitterMediaImage(data.qrt) ||
+    null;
+
+  return {
+    text: lines.join("\n") || null,
+    ogImage: mediaUrl
+  };
+}
+
 async function fetchTwitterMetadata(urlString, signal) {
   try {
     const parsed = new URL(urlString);
@@ -300,36 +419,9 @@ async function fetchTwitterMetadata(urlString, signal) {
         const response = await requestTextResponse(fxUrl, safeAddresses, signal);
         if (response.ok) {
           const data = JSON.parse(response.text);
-          const tweet = data.tweet;
-          if (tweet) {
-            const lines = [];
-            const authorName = tweet.author?.name || "";
-            const screenName = tweet.author?.screen_name || "";
-            if (authorName || screenName) {
-              lines.push(`АВТОР: ${authorName} (@${screenName})`);
-            }
-            if (tweet.text) lines.push(`ТЕКСТ:\n${tweet.text}`);
-            if (tweet.created_at) lines.push(`ДАТА: ${tweet.created_at}`);
-            if (tweet.likes !== undefined && tweet.retweets !== undefined) {
-              lines.push(`СТАТИСТИКА: ❤️ ${tweet.likes} | 🔄 ${tweet.retweets}`);
-            }
-
-            const mediaUrl =
-              tweet.media?.photos?.[0]?.url ||
-              tweet.media?.all?.[0]?.url ||
-              tweet.media?.videos?.[0]?.thumbnail_url ||
-              tweet.card?.image?.url ||
-              tweet.card?.thumbnail_url ||
-              tweet.card?.image_url ||
-              tweet.quote?.media?.photos?.[0]?.url ||
-              tweet.quote?.media?.all?.[0]?.url ||
-              tweet.quote?.card?.image?.url ||
-              null;
-
-            return {
-              text: lines.join("\n") || null,
-              ogImage: mediaUrl
-            };
+          const parsedMeta = parseFxTwitterResponse(data);
+          if (parsedMeta) {
+            return parsedMeta;
           }
         }
       }
@@ -346,26 +438,10 @@ async function fetchTwitterMetadata(urlString, signal) {
         const response = await requestTextResponse(apiVxUrl, safeAddresses, signal);
         if (response.ok) {
           const data = JSON.parse(response.text);
-          const lines = [];
-          if (data.user_name) lines.push(`АВТОР: ${data.user_name} (@${data.user_screen_name || ""})`);
-          if (data.text) lines.push(`ТЕКСТ:\n${data.text}`);
-          if (data.date) lines.push(`ДАТА: ${data.date}`);
-          if (data.likes !== undefined && data.retweets !== undefined) {
-            lines.push(`СТАТИСТИКА: ❤️ ${data.likes} | 🔄 ${data.retweets}`);
+          const parsedMeta = parseVxTwitterResponse(data);
+          if (parsedMeta) {
+            return parsedMeta;
           }
-
-          const mediaUrl =
-            data.mediaURLs?.[0] ||
-            data.media_extended?.[0]?.url ||
-            data.card?.image_url ||
-            data.card?.image ||
-            data.image_url ||
-            null;
-
-          return {
-            text: lines.join("\n") || null,
-            ogImage: mediaUrl
-          };
         }
       }
     } catch {
@@ -719,6 +795,8 @@ module.exports = {
   isYoutubeUrl,
   toCanonicalYoutubeUrl,
   extractYoutubeVideoId,
-  getYoutubeThumbnailUrl
+  getYoutubeThumbnailUrl,
+  parseFxTwitterResponse,
+  parseVxTwitterResponse
 };
 
