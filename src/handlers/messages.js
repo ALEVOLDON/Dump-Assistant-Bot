@@ -7,7 +7,8 @@ const {
   handlePostAudioCommand,
   handleTtsPreviewCommand,
   handleArticleCommand,
-  handleLinkPost
+  handleLinkPost,
+  consumePendingDraftNote
 } = require("../services/publishing");
 const { cacheChannelPost, isRealAutoForwardedChannelPost } = require("../services/posts");
 const { logger } = require("../core/logger");
@@ -56,7 +57,10 @@ function registerMessageHandlers(bot, deps) {
             await ctx.reply("Не вижу, кому отправить ответ. Нажмите Reply на уведомление от бота.");
           }
         } else {
-          let handled = await handleArticleCommand(ctx, bot, config, msg, state);
+          let handled = await consumePendingDraftNote(ctx, bot, config, msg);
+          if (!handled) {
+            handled = await handleArticleCommand(ctx, bot, config, msg, state);
+          }
           if (!handled) {
             handled = await handlePostAudioCommand(ctx, bot, config, msg, state);
           }

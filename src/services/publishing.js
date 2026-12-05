@@ -1,5 +1,6 @@
 const fs = require("fs");
-const { InputFile } = require("grammy");
+const crypto = require("crypto");
+const { InputFile, InlineKeyboard } = require("grammy");
 const { createAssistantDecision } = require("../llm/llm");
 const { markdownToHtml } = require("./rich");
 const { logger } = require("../core/logger");
@@ -10,6 +11,8 @@ const { storeUsage } = require("./reply");
 const { createTelegraphArticle } = require("./telegraph");
 const { generateCoverImage } = require("./imageGenerator");
 const { generatePostAudio } = require("./tts");
+const { enqueuePost, formatScheduledTime, removeQueuedPost, restoreCustomMedia } = require("./queue");
+const { isOwner } = require("../utils/access");
 
 const FORMAT_SYSTEM_PROMPT = `Ты — профессиональный редактор Telegram-канала. Твоя задача — взять черновик поста от автора и сделать его разметку идеальной для публикации, строго сохраняя при этом оригинальный текст, структуру и стиль автора.
 
@@ -37,52 +40,47 @@ const FORMAT_SYSTEM_PROMPT = `Ты — профессиональный реда
 - В поле reply_text должен быть записан исключительно итоговый отформатированный текст поста, без каких-либо твоих комментариев, приветствий, пожеланий или пояснений (таких как "Отличный черновик!", "Я его уже отредактировал" и т.д.).
 - Если тебе нужно объяснить свои действия, пиши это исключительно в поле reason. Поле reply_text должно содержать ТОЛЬКО готовый пост.`;
 
-const LINK_POST_SYSTEM_PROMPT = `Ты — редактор и автор Telegram-канала про искусственный интеллект, автоматизацию, инструменты разработки, open-source проекты и новые технологии.
+const LINK_POST_SYSTEM_PROMPT = `Ты — разработчик и автор живого русскоязычного Telegram-канала про ИИ, инструменты разработки, автоматизацию и open-source.
 
 ### Главная задача
-Получая ссылку, текст, новость или описание проекта, извлекай ключевую информацию и превращай её в премиальный готовый пост для Telegram.
+Из переданной ссылки и контента (<link_content>) вытащить реальную практическую суть и написать короткий, живой пост, который захочется сохранить или переслать коллеге в рабочий чат.
 
-### Стиль
-* Пиши на русском языке.
-* Используй профессиональный, но живой и динамичный стиль.
-* Избегай канцелярита и сухих пресс-релизов.
-* Объясняй сложные вещи простым языком.
-* Не используй эмодзи в каждом абзаце — только аккуратные смысловые маркеры.
-* Не злоупотребляй восклицательными знаками.
-* Используй нормальный регистр букв. Запрещено писать заголовки или текст CAPS LOCK'ом (за исключением стандартных аббревиатур, таких как AI, LLM, CLI, API и т.д.).
-* Сразу переходи к сути.
-* Держи оптимальный объем поста: 550–700 символов (строго не более 750 символов), чтобы текст читался за 30 секунд и гарантированно укладывался в лимит подписи Telegram к медиа (1024 символа с учетом HTML-разметки, ссылок и хештегов).
+### Жёсткие запреты (анти-ИИ-шаблон)
+* КАТЕГОРИЧЕСКИ ЗАПРЕЩЕНЫ шаблонные блоки «📌 TL;DR:» и «💡 Почему это важно:».
+* ЗАПРЕЩЕНЫ пустые штампы и пресс-релизный канцелярит: «принципиально новый подход», «задает новый стандарт», «мощный инструмент», «революционный», «уникальный», «в современном мире», «выводит на новый уровень», «повышает эффективность», «открывает новые горизонты».
+* Не пиши общими словами о том, что «вышла подборка инструментов» или «добавили новые функции» — ВСЕГДА называй конкретные имена проектов, моделей, библиотек, цифры, команды или ограничения из исходника.
+* Не пиши CAPS LOCK'ом (кроме аббревиатур AI, LLM, CLI, API, GPU, OSS).
+* Не ставь больше 1–2 хештегов (а лучше 0–2 самых точных, без простыней из 5–6 тегов).
 
-### Структура поста (строго соблюдай этапы):
-1. **Заголовок**: Начинай с главного заголовка первого уровня с иконкой (например, "# 🚀 Название проекта").
-2. **TL;DR**: Сразу под заголовком добавь выжимку в 1 предложение с эмодзи 📌 (например, "📌 **TL;DR:** Краткая суть новости в одно емкое предложение.").
-3. **Основная суть**: 1 краткий емкий абзац (2–3 предложения) про то, что произошло, какие возможности открываются и кому это полезно. Избегай «воды» и длинных вводных конструкций.
-4. **Ключевые возможности**: Короткий маркированный список из 3 пунктов с одинаковыми иконками (например, через "* 🔹 ").
-5. **Контекст и ценность (Цитата)**: Используй Telegram-цитату через "> " для пояснения практической пользы в 1 емкое предложение (например, "> 💡 **Почему это важно:** Разработчикам больше не нужно переключаться между разными CLI-утилитами.").
-6. **Источник**: В конце указывай ссылку, переданную в <link_url>, в виде красивой кликабельной гиперссылки, например:
+### Стиль и объём
+* Пиши по-русски, живо и по делу — как инженер рассказывает коллеге о находке.
+* Объём: строго 420–620 символов (не более 660 символов), чтобы пост гарантированно целиком помещался в подпись к картинке Telegram (1024 символа с HTML-разметкой) и никогда не обрезался.
+* Эмодзи: максимум 1 в заголовке и 1 у ссылки на источник (плюс одинаковые маркеры в списке, если есть список).
+
+### Выбери 1 из 3 форматов (подходящий под материал, НЕ лепи все посты одинаково):
+1. **Разбор инструмента / релиза:**
+   - Заголовок: \`# ⚡ Название и главная суть\`
+   - 1 короткий абзац (2–3 предложения): что конкретно вышло и какую задачу решает.
+   - 3–4 конкретных факта/возможности с цифрами или названиями (маркированный список \`* 🔹 ...\`).
+   - 1 строка практического вывода своими словами (кому реально пригодится или в чём подвох).
+2. **Подборка / стек (если в источнике список инструментов):**
+   - Заголовок: \`# 🛠 Конкретная тема подборки\`
+   - 1 предложение вводной.
+   - Перечисли 4–5 самых интересных конкретных инструментов из источника: \`* 🔹 **Имя** — что делает в 4–6 словах\`.
+3. **Короткая новость / кейс:**
+   - Заголовок: \`# 📰 Суть новости с фактом или цифрой\`
+   - 2 коротких абзаца с конкретными деталями (что сделали, какие цифры/бенчмарки, что меняется для разработчиков).
+
+### Обязательное завершение
+В конце добавь кликабельную ссылку строго из <link_url>:
 🔗 [Источник](<ссылка>)
-Никогда не выдумывай несуществующие ссылки — используй строго URL из <link_url>.
-7. **Хештеги**: Завершай пост 3–6 релевантными хештегами через пробел после пустой строки (например, #AI #OpenSource #DevTools).
-
-### Если предоставлена только ссылка/контент
-1. Извлеки основные факты.
-2. Найди ключевые характеристики.
-3. Сформируй полноценный структурированный пост.
-4. Не пиши «по информации с сайта».
-5. Не пересказывай статью абзац в абзац.
-6. Делай самостоятельное сжатое изложение.
-
-### Предпочитаемый стиль
-Посты должны напоминать формат премиальных технологических Telegram-каналов:
-@latent_space, @ai_for_real, @everydayprompt, @smol_ai, @ollama, @OpenAI, @AnthropicAI.
-Главный принцип: Максимум пользы, минимум воды, идеальная визуальная структура.
+При желании добавь 1–2 точных хештега на новой строке (например: \`#AI #OpenSource\`). Никогда не выдумывай сторонние URL-ссылки.
 
 ### Критические правила:
 - Ссылка на источник передается в XML-тегах <link_url>...</link_url>. Контент страницы передан в <link_content>...</link_content>.
-- Если к запросу приложено видео или изображение из источника (например, из X/Twitter), внимательно проанализируй всё, что показано и сказано в этом медиа — часто главная суть новости находится именно там, даже если текст твита очень короткий.
-- Никогда не выдумывай сторонние URL-ссылки — используй исключительно переданный <link_url>.
-- В поле reply_text должен быть записан исключительно итоговый готовый пост, без каких-либо твоих приветствий, комментариев или фраз вида «Вот пост», «Ниже текст», «Конечно», «Вот вариант». Сразу начинай с заголовка.
-- Если тебе нужно объяснить свои действия, пиши это исключительно в поле reason. Поле reply_text должно содержать ТОЛЬКО готовый пост.`;
+- Если к запросу приложено видео или изображение из источника (например, из X/Twitter), внимательно проанализируй всё, что показано и сказано в этом медиа — часто главная суть и конкретные названия находятся именно там.
+- В поле reply_text должен быть записан исключительно итоговый готовый пост, без твоих приветствий и комментариев («Вот пост», «Конечно»). Сразу начинай с заголовка.
+- Пояснения действий пиши только в поле reason.`;
 
 const ARTICLE_SYSTEM_PROMPT = `Ты — профессиональный технический автор и редактор лонгридов для Telegram-канала.
 Твоя задача — взять черновик, конспект, сырой текст или заметку от автора и превратить его в полноценную, структурированную и увлекательную статью для Telegraph (Instant View).
@@ -141,12 +139,61 @@ function extractMediaFromMessage(msg) {
   return { mediaFileId, mediaType, fileName, mimeType };
 }
 
+function getPostModelOverride(config) {
+  if (config?.llmProvider === "gemini" && config?.geminiPostModel) {
+    return config.geminiPostModel;
+  }
+  return null;
+}
+
+function appendChannelSignature(text, config) {
+  const raw = String(text || "").trim();
+  if (!raw) return raw;
+  if (!config?.appendChannelSignature || !config?.channelUsername) return raw;
+  const username = String(config.channelUsername).replace(/^@/, "").trim();
+  if (!username) return raw;
+  const handle = `@${username}`;
+  if (raw.toLowerCase().includes(handle.toLowerCase())) return raw;
+  return `${raw}\n\n📢 ${handle}`;
+}
+
+function buildHabrExportMarkdown(cleanMarkdown, { title = "", channelUsername = "", articleUrl = "" } = {}) {
+  let md = String(cleanMarkdown || "").trim();
+  // Replace Telegram-only expandable blockquotes with standard Markdown blockquotes
+  md = md.replace(/<blockquote\s+expandable>([\s\S]*?)<\/blockquote>/gi, (_, inner) => {
+    return inner.trim().split("\n").map((line) => `> ${line}`).join("\n");
+  });
+  // Normalize emoji bullet markers (* 🔹 / - 🔹) into clean Markdown list items
+  md = md.replace(/^(\s*)[*-]\s*(?:🔹|✅|🔸|▪️|▶️)\s*/gm, "$1- ");
+  // Strip trailing Telegram hashtag line
+  md = md.replace(/\n+(?:#[a-zA-Z0-9а-яА-ЯёЁ_]+\s*){1,10}\s*$/, "").trim();
+
+  // Ensure H1 title exists at top
+  if (title && !md.startsWith("# ")) {
+    md = `# ${title}\n\n${md}`;
+  }
+
+  const handle = String(channelUsername || "").replace(/^@/, "").trim();
+  const footerParts = ["---", ""];
+  if (handle) {
+    footerParts.push(
+      `*Больше практических разборов ИИ-инструментов, пайплайнов и open-source находок публикую в Telegram-канале [@${handle}](https://t.me/${handle}).*`
+    );
+  }
+  if (articleUrl) {
+    footerParts.push(`*Оригинал в Instant View: [читать в Telegraph](${articleUrl}).*`);
+  }
+
+  return footerParts.length > 2 ? `${md}\n\n${footerParts.join("\n")}\n` : `${md}\n`;
+}
+
 async function reformatPostWithLlm(config, postText, state = null) {
   const formatResponse = await createAssistantDecision(config, {
     systemPrompt: FORMAT_SYSTEM_PROMPT,
     userPrompt: `<draft_to_format>\n${postText}\n</draft_to_format>`,
     forceReply: true,
-    noSuffix: true
+    noSuffix: true,
+    modelOverride: getPostModelOverride(config)
   });
 
   if (state && formatResponse.usage) {
@@ -165,7 +212,8 @@ async function generateArticleWithLlm(config, articleText, state = null) {
     systemPrompt: ARTICLE_SYSTEM_PROMPT,
     userPrompt: `<draft_to_article>\n${articleText}\n</draft_to_article>`,
     forceReply: true,
-    noSuffix: true
+    noSuffix: true,
+    modelOverride: getPostModelOverride(config)
   });
 
   if (state && response.usage) {
@@ -227,6 +275,7 @@ function truncateHtmlSafely(html, maxLen = 1024) {
   let body = html;
 
   const footerMatch = html.match(/(\n+(?:(?:🔗|👉)\s*)?<a\s+href=[^>]+>[^<]+<\/a>[\s\S]*)$/i)
+    || html.match(/(\n+📢\s*@[\w_]+[\s\S]*)$/i)
     || html.match(/(\n+#[\w\u0400-\u04FF]+[\s\S]*)$/i);
 
   if (footerMatch && footerMatch.index > 100) {
@@ -573,7 +622,7 @@ function escapeHtml(str) {
     .replace(/"/g, "&quot;");
 }
 
-function buildArticleAnnouncement(meta, articleUrl) {
+function buildArticleAnnouncement(meta, articleUrl, config = null) {
   const { title, teaser, hashtags } = meta;
   const headline = title ? `📰 <b>${escapeHtml(title)}</b>` : "📰 <b>Новая статья</b>";
   let post = `${headline}\n\n`;
@@ -589,6 +638,12 @@ function buildArticleAnnouncement(meta, articleUrl) {
   post += `👉 <a href="${escapeHtml(articleUrl)}">Читать полностью в Instant View ⚡️</a>`;
   if (hashtags) {
     post += `\n\n${escapeHtml(hashtags)}`;
+  }
+  if (config?.appendChannelSignature && config?.channelUsername) {
+    const handle = `@${String(config.channelUsername).replace(/^@/, "").trim()}`;
+    if (!post.toLowerCase().includes(handle.toLowerCase())) {
+      post += `\n\n📢 ${escapeHtml(handle)}`;
+    }
   }
   return { post, title };
 }
@@ -614,7 +669,7 @@ async function createAndPublishArticle(bot, config, articleMarkdown, msg, state 
   const articleUrl = telegraphResult.url;
   logger.info(`[Article] Telegraph page created: ${articleUrl}`);
 
-  const { post: announcementText } = buildArticleAnnouncement(meta, articleUrl);
+  const { post: announcementText } = buildArticleAnnouncement(meta, articleUrl, config);
   const channelChatId = config.channelChatId;
   const { mediaFileId, mediaType } = extractMediaFromMessage(msg || {});
 
@@ -675,7 +730,8 @@ async function createAndPublishArticle(bot, config, articleMarkdown, msg, state 
     title: meta.title,
     coverGenerated,
     coverProvider: cover?.provider || null,
-    hashtags: meta.hashtags
+    hashtags: meta.hashtags,
+    cleanMarkdown: meta.cleanMarkdown
   };
 }
 
@@ -724,7 +780,7 @@ async function handleArticleCommand(ctx, bot, config, msg, state = null, options
 
     await onStatusUpdate("⚡️ Публикую страницу на Telegraph и отправляю анонс в канал...");
 
-    const { articleUrl, postLink, title, coverGenerated, coverProvider, hashtags } = await createAndPublishArticle(
+    const { articleUrl, postLink, title, coverGenerated, coverProvider, hashtags, cleanMarkdown } = await createAndPublishArticle(
       bot,
       config,
       finalMarkdown,
@@ -732,6 +788,13 @@ async function handleArticleCommand(ctx, bot, config, msg, state = null, options
       state,
       onStatusUpdate
     );
+
+    const exportId = storeArticleExport({
+      title,
+      cleanMarkdown: cleanMarkdown || finalMarkdown,
+      articleUrl,
+      channelUsername: config.channelUsername || ""
+    });
 
     let successMsg = `✅ <b>Статья успешно опубликована!</b>\n\n` +
       `📰 <b>Заголовок:</b> ${escapeHtml(title)}\n` +
@@ -746,11 +809,13 @@ async function handleArticleCommand(ctx, bot, config, msg, state = null, options
       successMsg += `\n🏷 <b>Теги:</b> ${escapeHtml(hashtags)}`;
     }
 
+    const replyMarkup = new InlineKeyboard().text("📄 Экспорт для Habr / VC.ru", `article:export:${exportId}`);
+
     await ctx.api.editMessageText(
       ctx.chat.id,
       statusMsg.message_id,
       successMsg,
-      { parse_mode: "HTML" }
+      { parse_mode: "HTML", reply_markup: replyMarkup }
     );
   } catch (err) {
     logger.error(`[Article] Error: ${err.message}`);
@@ -878,13 +943,58 @@ async function fetchInlineMediaForLink(url, meta, config) {
   return null;
 }
 
-async function generatePostFromLinkContent(config, url, content, state = null, inlineMedia = null) {
+const DRAFT_TTL_MS = 24 * 60 * 60 * 1000;
+const pendingDrafts = new Map();
+const pendingNoteByUser = new Map();
+const articleExportCache = new Map();
+
+function pruneExpiringMap(map, ttlMs = DRAFT_TTL_MS) {
+  const cutoff = Date.now() - ttlMs;
+  for (const [key, val] of map.entries()) {
+    if ((val.createdAt || 0) < cutoff) {
+      map.delete(key);
+    }
+  }
+}
+
+function storeArticleExport(payload) {
+  pruneExpiringMap(articleExportCache);
+  const id = crypto.randomBytes(4).toString("hex");
+  articleExportCache.set(id, { ...payload, createdAt: Date.now() });
+  return id;
+}
+
+function buildDraftKeyboard(draftId) {
+  return new InlineKeyboard()
+    .text("✅ Опубликовать", `draft:pub:${draftId}`)
+    .text("🕒 В очередь", `draft:queue:${draftId}`)
+    .row()
+    .text("🔄 Переписать", `draft:regen:${draftId}`)
+    .text("✏️ Свой коммент", `draft:note:${draftId}`)
+    .row()
+    .text("❌ Отмена", `draft:cancel:${draftId}`);
+}
+
+function formatDraftPreviewHtml(postText, url, hasMedia = false) {
+  const rendered = markdownToHtml(postText, false)
+    .replace(/<img[^>]*>/gi, "")
+    .replace(/<video[^>]*>/gi, "")
+    .trim();
+  const mediaHint = hasMedia ? "🖼 с медиа" : "📝 без картинки";
+  const charCount = rendered.length;
+  const limitWarn = hasMedia && charCount > 1024 ? " ⚠️ >1024" : "";
+  return `<b>👁 Предпросмотр поста</b> (${mediaHint}, ${charCount} симв.${limitWarn})\n\n${rendered}`;
+}
+
+async function generatePostFromLinkContent(config, url, content, state = null, inlineMedia = null, extraInstruction = "") {
+  const extraBlock = extraInstruction ? `\n<extra_instruction>\n${extraInstruction}\n</extra_instruction>` : "";
   const response = await createAssistantDecision(config, {
     systemPrompt: LINK_POST_SYSTEM_PROMPT,
-    userPrompt: `<link_url>${url}</link_url>\n<link_content>\n${content}\n</link_content>`,
+    userPrompt: `<link_url>${url}</link_url>\n<link_content>\n${content}\n</link_content>${extraBlock}`,
     forceReply: true,
     noSuffix: true,
-    inlineMedia
+    inlineMedia,
+    modelOverride: getPostModelOverride(config)
   });
 
   if (state && response.usage) {
@@ -928,7 +1038,7 @@ async function handleLinkPost(ctx, bot, config, url, state = null) {
 
     const inlineMedia = await fetchInlineMediaForLink(url, meta, config);
     const generatedText = await generatePostFromLinkContent(config, url, meta.text, state, inlineMedia);
-    const postWithSource = generatedText;
+    const postWithSource = appendChannelSignature(generatedText, config);
 
     let customMedia = meta.ogImage ? { ogImage: meta.ogImage } : null;
 
@@ -952,6 +1062,40 @@ async function handleLinkPost(ctx, bot, config, url, state = null) {
       } catch (covErr) {
         logger.warn(`[Publishing] Link post cover generation failed (${covErr.message}).`);
       }
+    }
+
+    if (config?.linkPostPreview !== false) {
+      pruneExpiringMap(pendingDrafts);
+      const draftId = crypto.randomBytes(4).toString("hex");
+      const hasMedia = Boolean(customMedia || msgMedia.mediaFileId);
+      pendingDrafts.set(draftId, {
+        id: draftId,
+        postText: postWithSource,
+        url,
+        metaText: meta.text,
+        customMedia,
+        inlineMedia,
+        originalMsg: ctx.message,
+        coverGenerated,
+        chatId: ctx.chat.id,
+        previewMessageId: statusMsg.message_id,
+        ownerId: ctx.from?.id,
+        createdAt: Date.now()
+      });
+
+      const previewHtml = formatDraftPreviewHtml(postWithSource, url, hasMedia);
+      await ctx.api.editMessageText(
+        ctx.chat.id,
+        statusMsg.message_id,
+        previewHtml,
+        {
+          parse_mode: "HTML",
+          disable_web_page_preview: true,
+          reply_markup: buildDraftKeyboard(draftId)
+        }
+      );
+      logger.info(`[Publishing] Link post preview created (${draftId}) for URL: ${url}`);
+      return;
     }
 
     const { postLink, mediaSentSeparately, mediaTypeSent, mediaDeployed } = await publishToChannel(bot, config, postWithSource, ctx.message, customMedia, url);
@@ -988,6 +1132,225 @@ async function handleLinkPost(ctx, bot, config, url, state = null) {
     logger.error(`[Publishing] Failed to publish link post: ${err.message}`);
     await ctx.reply(`❌ Ошибка генерации или публикации поста: ${err.message}`);
   }
+}
+
+async function consumePendingDraftNote(ctx, bot, config, msg) {
+  const userId = ctx.from?.id;
+  if (!userId || !pendingNoteByUser.has(userId)) return false;
+
+  const noteText = String(msg.text || "").trim();
+  if (!noteText || noteText.startsWith("/")) return false;
+
+  const draftId = pendingNoteByUser.get(userId);
+  pendingNoteByUser.delete(userId);
+
+  const draft = pendingDrafts.get(draftId);
+  if (!draft) {
+    await ctx.reply("⚠️ Черновик уже устарел или был опубликован.");
+    return true;
+  }
+
+  const authorBlock = `> 💬 **От автора:** ${noteText}`;
+  // Insert author note before source link / signature if present
+  const footerIdx = draft.postText.search(/\n+(?:🔗\s*\[|📢\s*@)/);
+  if (footerIdx !== -1) {
+    draft.postText = `${draft.postText.slice(0, footerIdx)}\n\n${authorBlock}${draft.postText.slice(footerIdx)}`;
+  } else {
+    draft.postText = `${draft.postText}\n\n${authorBlock}`;
+  }
+
+  const hasMedia = Boolean(draft.customMedia || extractMediaFromMessage(draft.originalMsg || {}).mediaFileId);
+  const previewHtml = formatDraftPreviewHtml(draft.postText, draft.url, hasMedia);
+
+  try {
+    await bot.api.editMessageText(
+      draft.chatId,
+      draft.previewMessageId,
+      previewHtml,
+      {
+        parse_mode: "HTML",
+        disable_web_page_preview: true,
+        reply_markup: buildDraftKeyboard(draftId)
+      }
+    );
+    await ctx.reply("✅ Комментарий добавлен в предпросмотр выше.");
+  } catch {
+    const sent = await ctx.reply(previewHtml, {
+      parse_mode: "HTML",
+      disable_web_page_preview: true,
+      reply_markup: buildDraftKeyboard(draftId)
+    });
+    draft.previewMessageId = sent.message_id;
+  }
+  return true;
+}
+
+function registerPublishingCallbacks(bot, { config, state }) {
+  bot.callbackQuery(/^draft:(pub|queue|regen|note|cancel):([a-f0-9]+)$/, async (ctx) => {
+    if (!isOwner(config, ctx.from?.id)) {
+      await ctx.answerCallbackQuery({ text: "Нет доступа", show_alert: true });
+      return;
+    }
+
+    const action = ctx.match[1];
+    const draftId = ctx.match[2];
+    const draft = pendingDrafts.get(draftId);
+
+    if (!draft) {
+      await ctx.answerCallbackQuery({ text: "Черновик устарел или уже обработан", show_alert: true });
+      return;
+    }
+
+    if (action === "cancel") {
+      pendingDrafts.delete(draftId);
+      if (pendingNoteByUser.get(ctx.from.id) === draftId) {
+        pendingNoteByUser.delete(ctx.from.id);
+      }
+      await ctx.answerCallbackQuery({ text: "Отменено" });
+      await ctx.editMessageText("🗑 Черновик отменён.").catch(() => {});
+      return;
+    }
+
+    if (action === "note") {
+      pendingNoteByUser.set(ctx.from.id, draftId);
+      await ctx.answerCallbackQuery({ text: "Пришлите ваш комментарий" });
+      await ctx.reply("✏️ Напишите 1–2 предложения от себя — я добавлю их в пост и обновлю предпросмотр.");
+      return;
+    }
+
+    if (action === "regen") {
+      await ctx.answerCallbackQuery({ text: "Переписываю..." });
+      await ctx.editMessageText("🔄 Переписываю пост в другом, более конкретном формате...").catch(() => {});
+      try {
+        const regenerated = await generatePostFromLinkContent(
+          config,
+          draft.url,
+          draft.metaText,
+          state,
+          draft.inlineMedia,
+          "Перепиши пост иначе: сделай его более живым, короче и конкретнее, обязательно назови конкретные инструменты/факты/цифры из источника."
+        );
+        draft.postText = appendChannelSignature(regenerated, config);
+        const hasMedia = Boolean(draft.customMedia || extractMediaFromMessage(draft.originalMsg || {}).mediaFileId);
+        const previewHtml = formatDraftPreviewHtml(draft.postText, draft.url, hasMedia);
+        await ctx.editMessageText(previewHtml, {
+          parse_mode: "HTML",
+          disable_web_page_preview: true,
+          reply_markup: buildDraftKeyboard(draftId)
+        });
+      } catch (err) {
+        logger.error(`[Publishing] Regenerate failed: ${err.message}`);
+        await ctx.reply(`❌ Ошибка перегенерации: ${err.message}`);
+      }
+      return;
+    }
+
+    if (action === "queue") {
+      const entry = enqueuePost(config.queuePath, {
+        postText: draft.postText,
+        sourceUrl: draft.url,
+        customMedia: draft.customMedia,
+        ownerChatId: draft.chatId
+      }, config);
+      pendingDrafts.delete(draftId);
+      if (pendingNoteByUser.get(ctx.from.id) === draftId) {
+        pendingNoteByUser.delete(ctx.from.id);
+      }
+      const when = formatScheduledTime(entry.scheduledAt, config.queueTimezone);
+      await ctx.answerCallbackQuery({ text: `В очереди на ${when}` });
+      await ctx.editMessageText(
+        `🕒 <b>Пост добавлен в очередь!</b>\nЗапланирован на: <code>${escapeHtml(when)}</code>\n\nПосмотреть всю очередь: /queue`,
+        { parse_mode: "HTML" }
+      ).catch(() => {});
+      return;
+    }
+
+    if (action === "pub") {
+      await ctx.answerCallbackQuery({ text: "Публикую..." });
+      await ctx.editMessageText("🚀 Публикую пост в канал...").catch(() => {});
+      try {
+        const { postLink } = await publishToChannel(bot, config, draft.postText, draft.originalMsg, draft.customMedia, draft.url);
+        pendingDrafts.delete(draftId);
+        if (pendingNoteByUser.get(ctx.from.id) === draftId) {
+          pendingNoteByUser.delete(ctx.from.id);
+        }
+        await ctx.editMessageText(
+          `✅ Пост опубликован в канале!\nСсылка: ${escapeHtml(postLink)}`,
+          { parse_mode: "HTML" }
+        ).catch(() => {});
+      } catch (err) {
+        logger.error(`[Publishing] Draft publish failed: ${err.message}`);
+        await ctx.reply(`❌ Ошибка публикации: ${err.message}`);
+      }
+    }
+  });
+
+  bot.callbackQuery(/^article:export:([a-f0-9]+)$/, async (ctx) => {
+    if (!isOwner(config, ctx.from?.id)) {
+      await ctx.answerCallbackQuery({ text: "Нет доступа", show_alert: true });
+      return;
+    }
+    const exportId = ctx.match[1];
+    const cached = articleExportCache.get(exportId);
+    if (!cached) {
+      await ctx.answerCallbackQuery({ text: "Экспорт устарел (>24ч)", show_alert: true });
+      return;
+    }
+
+    await ctx.answerCallbackQuery({ text: "Готовлю Markdown..." });
+    const habrMd = buildHabrExportMarkdown(cached.cleanMarkdown, {
+      title: cached.title,
+      channelUsername: cached.channelUsername || config.channelUsername,
+      articleUrl: cached.articleUrl
+    });
+
+    const slug = String(cached.title || "article")
+      .toLowerCase()
+      .replace(/[^a-z0-9а-яё]+/gi, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 48) || "article";
+
+    await ctx.replyWithDocument(new InputFile(Buffer.from(habrMd, "utf8"), `${slug}-habr-vc.md`), {
+      caption: "📄 Готовый Markdown для Habr / VC.ru (с нативной ссылкой на канал в конце)."
+    });
+  });
+
+  bot.callbackQuery(/^queue:(pub|del):(q_[a-z0-9_]+)$/, async (ctx) => {
+    if (!isOwner(config, ctx.from?.id)) {
+      await ctx.answerCallbackQuery({ text: "Нет доступа", show_alert: true });
+      return;
+    }
+    const action = ctx.match[1];
+    const itemId = ctx.match[2];
+
+    if (action === "del") {
+      const removed = removeQueuedPost(config.queuePath, itemId);
+      if (!removed) {
+        await ctx.answerCallbackQuery({ text: "Пост уже удалён или опубликован", show_alert: true });
+        return;
+      }
+      await ctx.answerCallbackQuery({ text: "Удалено из очереди" });
+      await ctx.reply("🗑 Пост удалён из очереди. Актуальный список: /queue");
+      return;
+    }
+
+    if (action === "pub") {
+      const removed = removeQueuedPost(config.queuePath, itemId, { keepMedia: true });
+      if (!removed) {
+        await ctx.answerCallbackQuery({ text: "Пост уже удалён или опубликован", show_alert: true });
+        return;
+      }
+      await ctx.answerCallbackQuery({ text: "Публикую..." });
+      try {
+        const customMedia = restoreCustomMedia(removed, { cleanup: true });
+        const { postLink } = await publishToChannel(bot, config, removed.postText, null, customMedia, removed.sourceUrl);
+        await ctx.reply(`✅ Пост из очереди опубликован досрочно!\nСсылка: ${postLink}`);
+      } catch (err) {
+        logger.error(`[Queue] Early publish failed: ${err.message}`);
+        await ctx.reply(`❌ Ошибка публикации: ${err.message}`);
+      }
+    }
+  });
 }
 
 function extractVoiceOverride(text) {
@@ -1135,12 +1498,17 @@ module.exports = {
   generateArticleWithLlm,
   extractArticleMetadata,
   buildArticleAnnouncement,
+  buildHabrExportMarkdown,
+  appendChannelSignature,
+  getPostModelOverride,
   publishToChannel,
   reformatPostWithLlm,
   FORMAT_SYSTEM_PROMPT,
   ARTICLE_SYSTEM_PROMPT,
   generatePostFromLinkContent,
   handleLinkPost,
+  consumePendingDraftNote,
+  registerPublishingCallbacks,
   LINK_POST_SYSTEM_PROMPT,
   truncateHtmlSafely,
   withRetryOnRateLimit

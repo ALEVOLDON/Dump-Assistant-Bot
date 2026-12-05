@@ -1,7 +1,8 @@
 const { parseDecisionJson } = require("./parseDecision");
 
 async function createGeminiDecision(config, payload) {
-  const url = `${config.geminiBaseUrl}/models/${config.geminiModel}:generateContent`;
+  const activeModel = payload.modelOverride || config.geminiModel;
+  const url = `${config.geminiBaseUrl}/models/${activeModel}:generateContent`;
 
   if (!config.geminiApiKey) {
     throw new Error("Gemini API key is missing! Check GEMINI_API_KEY in .env");

@@ -11,6 +11,8 @@ const { createAutoCommentHandler } = require("./services/autoComment");
 const { registerCommands } = require("./handlers/commands");
 const { registerMessageHandlers } = require("./handlers/messages");
 const { registerOnboardingHandlers } = require("./handlers/onboarding");
+const { registerPublishingCallbacks, publishToChannel } = require("./services/publishing");
+const { startQueueScheduler } = require("./services/queue");
 const { logger } = require("./core/logger");
 const { startServer } = require("./core/server");
 
@@ -108,6 +110,7 @@ const { maybeReplyToPost } = createAutoCommentHandler({
 });
 
 registerOnboardingHandlers(bot, { config, state, posts });
+registerPublishingCallbacks(bot, { config, state });
 registerCommands(bot, { config, state, posts });
 registerMessageHandlers(bot, {
   config,
@@ -122,11 +125,16 @@ bot.catch((error) => {
 });
 
 let httpServer = null;
+let queueScheduler = null;
 let isShuttingDown = false;
 
 async function gracefulShutdown(exitCode = 0) {
   if (isShuttingDown) return;
   isShuttingDown = true;
+
+  if (queueScheduler) {
+    queueScheduler.stop();
+  }
 
   logger.info("🔄 Сохраняю состояние перед остановкой...");
   try {
@@ -182,6 +190,7 @@ bot.start({
         { command: "postaudio", description: "Опубликовать пост + аудиоверсия (Gemini TTS)" },
         { command: "tts", description: "Проверить озвучку текста в ЛС (без публикации)" },
         { command: "article", description: "Опубликовать статью на Telegraph (Instant View)" },
+        { command: "queue", description: "Показать или очистить очередь отложенных постов" },
         { command: "on", description: "Включить автоответы" },
         { command: "off", description: "Выключить автоответы" },
         { command: "ephemeral", description: "Вкл/выкл приватные ответы в группе" },
@@ -235,5 +244,8 @@ bot.start({
     
     // Запуск HTTP API-сервера
     httpServer = startServer({ config, state, posts, bot });
+
+    // Запуск планировщика отложенных публикаций
+    queueScheduler = startQueueScheduler({ bot, config, publishToChannel });
   }
 });
