@@ -534,6 +534,47 @@ async function fetchYoutubeOembedMetadata(urlString, signal) {
   }
 }
 
+function extractYoutubeDescriptionFromHtml(html) {
+  if (!html || typeof html !== "string") return null;
+
+  const shortDescMatch = html.match(/"shortDescription":"((?:\\.|[^"\\])*)"/);
+  if (shortDescMatch && shortDescMatch[1]) {
+    try {
+      const parsed = JSON.parse(`"${shortDescMatch[1]}"`).trim();
+      if (parsed) return parsed;
+    } catch {}
+  }
+
+  const metaDescMatch =
+    html.match(/<meta[^>]*name=["']description["'][^>]*content=["']([\s\S]*?)["'][^>]*>/i) ||
+    html.match(/<meta[^>]*content=["']([\s\S]*?)["'][^>]*name=["']description["'][^>]*>/i) ||
+    html.match(/<meta[^>]*property=["']og:description["'][^>]*content=["']([\s\S]*?)["'][^>]*>/i);
+  if (metaDescMatch && metaDescMatch[1]) {
+    const cleaned = metaDescMatch[1]
+      .replace(/&amp;/g, "&")
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'")
+      .trim();
+    if (cleaned) return cleaned;
+  }
+
+  return null;
+}
+
+async function fetchYoutubePageDescription(urlString, signal) {
+  const canonicalUrl = toCanonicalYoutubeUrl(urlString);
+  const parsed = new URL(canonicalUrl);
+  const safeAddresses = await resolveSafeAddresses(parsed.hostname);
+  if (!safeAddresses.length) return null;
+
+  const response = await requestTextResponse(canonicalUrl, safeAddresses, signal);
+  if (!response.ok || !response.text) return null;
+
+  return extractYoutubeDescriptionFromHtml(response.text);
+}
+
 async function fetchYoutubeOembedContext(urlString, signal) {
   const meta = await fetchYoutubeOembedMetadata(urlString, signal);
   return meta ? meta.text : null;
@@ -646,18 +687,28 @@ async function fetchUrlMetadata(url, timeoutMs = FETCH_TIMEOUT_MS) {
     let response;
 
     if (isYoutubeUrl(url)) {
-      const oembedMeta = await fetchYoutubeOembedMetadata(url, controller.signal).catch(() => null);
+      const canonicalUrl = toCanonicalYoutubeUrl(url);
+      const [oembedMeta, ytDescription] = await Promise.all([
+        fetchYoutubeOembedMetadata(canonicalUrl, controller.signal).catch(() => null),
+        fetchYoutubePageDescription(canonicalUrl, controller.signal).catch(() => null)
+      ]);
       if (oembedMeta) {
         if (!oembedMeta.ogImage) {
-          oembedMeta.ogImage = getYoutubeThumbnailUrl(url);
+          oembedMeta.ogImage = getYoutubeThumbnailUrl(canonicalUrl);
+        }
+        if (ytDescription) {
+          oembedMeta.text = [oembedMeta.text, `ОПИСАНИЕ:\n${ytDescription}`].filter(Boolean).join("\n");
         }
         if (oembedMeta.text) oembedMeta.text = oembedMeta.text.slice(0, MAX_TEXT_LENGTH);
         return oembedMeta;
       }
-      const directThumb = getYoutubeThumbnailUrl(url);
+      const directThumb = getYoutubeThumbnailUrl(canonicalUrl);
       if (directThumb) {
+        const fallbackText = ytDescription
+          ? `YouTube video: ${canonicalUrl}\nОПИСАНИЕ:\n${ytDescription}`
+          : `YouTube video: ${canonicalUrl}`;
         return {
-          text: `YouTube video: ${toCanonicalYoutubeUrl(url)}`,
+          text: fallbackText.slice(0, MAX_TEXT_LENGTH),
           ogImage: directThumb
         };
       }
@@ -853,6 +904,7 @@ module.exports = {
   toCanonicalYoutubeUrl,
   extractYoutubeVideoId,
   getYoutubeThumbnailUrl,
+  extractYoutubeDescriptionFromHtml,
   parseFxTwitterResponse,
   parseVxTwitterResponse
 };

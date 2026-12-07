@@ -5,6 +5,7 @@ const {
   isSafeUrl,
   stripHtml,
   extractOgImage,
+  extractYoutubeDescriptionFromHtml,
   fetchUrlMetadata,
   parseFxTwitterResponse,
   parseVxTwitterResponse
@@ -257,5 +258,60 @@ describe("createGeminiDecision inlineMedia", () => {
     } finally {
       global.fetch = originalFetch;
     }
+  });
+
+  it("attaches fileData part for YouTube fileUri and enforces forceReply with noSuffix", async () => {
+    const { createGeminiDecision } = require("../src/llm/providers");
+    const originalFetch = global.fetch;
+    let capturedBody = null;
+
+    global.fetch = async (_url, options) => {
+      capturedBody = JSON.parse(options.body);
+      return {
+        ok: true,
+        json: async () => ({
+          candidates: [{ content: { parts: [{ text: JSON.stringify({ should_reply: true, reply_text: "# YT Post", reason: "ok" }) }] } }],
+          usageMetadata: { promptTokenCount: 100, candidatesTokenCount: 20, totalTokens: 120 }
+        })
+      };
+    };
+
+    try {
+      const res = await createGeminiDecision(
+        {
+          geminiBaseUrl: "https://generativelanguage.googleapis.com/v1beta",
+          geminiModel: "gemini-flash-lite-latest",
+          geminiApiKey: "test-key",
+          llmTimeoutMs: 5000
+        },
+        {
+          systemPrompt: "System",
+          userPrompt: "User",
+          forceReply: true,
+          noSuffix: true,
+          inlineMedia: { fileUri: "https://www.youtube.com/watch?v=gElkX5ng69E", mimeType: "video/*" }
+        }
+      );
+
+      assert.equal(res.result.reply_text, "# YT Post");
+      assert.match(capturedBody.contents[0].parts[0].text, /should_reply ДОЛЖЕН быть true/);
+      assert.deepEqual(capturedBody.contents[0].parts[1], {
+        fileData: { fileUri: "https://www.youtube.com/watch?v=gElkX5ng69E", mimeType: "video/*" }
+      });
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+});
+
+describe("extractYoutubeDescriptionFromHtml", () => {
+  it("extracts shortDescription from YouTube watch page JSON", () => {
+    const html = `<script>var ytInitialPlayerResponse = {"videoDetails":{"shortDescription":"Line 1\\nLine 2 \\"quoted\\""}};</script>`;
+    assert.equal(extractYoutubeDescriptionFromHtml(html), 'Line 1\nLine 2 "quoted"');
+  });
+
+  it("falls back to meta description when shortDescription is absent", () => {
+    const html = `<html><head><meta name="description" content="Fallback &amp; summary" /></head></html>`;
+    assert.equal(extractYoutubeDescriptionFromHtml(html), "Fallback & summary");
   });
 });

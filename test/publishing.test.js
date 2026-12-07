@@ -78,6 +78,68 @@ describe("Publishing Commands and LLM Formatting", () => {
     }
   });
 
+  it("falls back to text metadata if Gemini rejects YouTube fileUri", async () => {
+    const originalFetch = globalThis.fetch;
+    let callCount = 0;
+
+    globalThis.fetch = mock.fn(async (_url, options) => {
+      callCount++;
+      const body = JSON.parse(options.body);
+      if (callCount === 1) {
+        assert.equal(body.contents[0].parts[1]?.fileData?.fileUri, "https://www.youtube.com/watch?v=private123");
+        return {
+          ok: false,
+          status: 400,
+          text: async () => "Video is unavailable or private"
+        };
+      }
+      assert.equal(body.contents[0].parts.length, 1);
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      should_reply: true,
+                      reply_text: "# ⚡ Fallback Post\n\nGenerated from description.",
+                      reason: "fallback_ok"
+                    })
+                  }
+                ]
+              }
+            }
+          ]
+        })
+      };
+    });
+
+    const mockConfig = {
+      llmProvider: "gemini",
+      geminiBaseUrl: "https://generativelanguage.googleapis.com/v1beta",
+      geminiModel: "gemini-2.5-flash",
+      geminiApiKey: "fake-key",
+      llmTimeoutMs: 5000
+    };
+
+    try {
+      const generated = await generatePostFromLinkContent(
+        mockConfig,
+        "https://www.youtube.com/watch?v=private123",
+        "ЗАГОЛОВОК: Test\nОПИСАНИЕ: Details",
+        null,
+        { fileUri: "https://www.youtube.com/watch?v=private123", mimeType: "video/*" }
+      );
+      assert.equal(generated, "# ⚡ Fallback Post\n\nGenerated from description.");
+      assert.equal(callCount, 2);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
   it("publishes with customMedia ogImage when present", async () => {
     const mockBot = {
       api: {

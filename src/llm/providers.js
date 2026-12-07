@@ -16,17 +16,24 @@ async function createGeminiDecision(config, payload) {
     '{"should_reply": boolean, "reply_text": "...", "reason": "...", "risk": "low|medium|high"}',
     "",
     payload.noSuffix
-      ? ""
+      ? (payload.forceReply ? "should_reply ДОЛЖЕН быть true, а поле reply_text ОБЯЗАТЕЛЬНО заполнено." : "")
       : (payload.forceReply
           ? 'should_reply ДОЛЖЕН быть true. Напиши живой короткий ответ в reply_text.'
           : 'Если отвечать не нужно — should_reply: false, reply_text: "".')
   ].filter(val => val !== undefined && val !== "").join("\n");
 
-  const inlineMediaList = Array.isArray(payload.inlineMedia)
-    ? payload.inlineMedia.filter((m) => m && m.mimeType && m.data)
-    : (payload.inlineMedia?.mimeType && payload.inlineMedia?.data ? [payload.inlineMedia] : []);
-  const hasVideo = inlineMediaList.some((m) => String(m.mimeType).startsWith("video/"));
-  const effectiveTimeoutMs = hasVideo ? Math.max(config.llmTimeoutMs || 30000, 60000) : config.llmTimeoutMs;
+  const rawMediaList = Array.isArray(payload.inlineMedia)
+    ? payload.inlineMedia
+    : (payload.inlineMedia ? [payload.inlineMedia] : []);
+  const mediaParts = rawMediaList
+    .filter((m) => m && ((m.mimeType && m.data) || m.fileUri))
+    .map((m) => (
+      m.fileUri
+        ? { fileData: { fileUri: m.fileUri, ...(m.mimeType ? { mimeType: m.mimeType } : {}) } }
+        : { inlineData: { mimeType: m.mimeType, data: m.data } }
+    ));
+  const hasVideo = rawMediaList.some((m) => m && (String(m.mimeType || "").startsWith("video/") || Boolean(m.fileUri)));
+  const effectiveTimeoutMs = hasVideo ? Math.max(config.llmTimeoutMs || 30000, 90000) : config.llmTimeoutMs;
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), effectiveTimeoutMs);
@@ -58,12 +65,7 @@ async function createGeminiDecision(config, payload) {
 
           const parts = [
             { text: `${systemContent}\n\n${payload.userPrompt}` },
-            ...inlineMediaList.map((m) => ({
-              inlineData: {
-                mimeType: m.mimeType,
-                data: m.data
-              }
-            }))
+            ...mediaParts
           ];
 
           return {
@@ -115,7 +117,7 @@ async function createOpenAiDecision(config, payload) {
     '{"should_reply": boolean, "reply_text": "...", "reason": "...", "risk": "low|medium|high"}',
     "",
     payload.noSuffix
-      ? ""
+      ? (payload.forceReply ? "should_reply ДОЛЖЕН быть true, а поле reply_text ОБЯЗАТЕЛЬНО заполнено." : "")
       : (payload.forceReply
           ? 'should_reply ДОЛЖЕН быть true. Напиши живой короткий ответ в reply_text.'
           : 'Если отвечать не нужно — should_reply: false, reply_text: "".')
@@ -185,7 +187,7 @@ async function createOllamaDecision(config, payload) {
     '{"should_reply": boolean, "reply_text": "...", "reason": "...", "risk": "low|medium|high"}',
     "",
     payload.noSuffix
-      ? ""
+      ? (payload.forceReply ? "should_reply ДОЛЖЕН быть true, а поле reply_text ОБЯЗАТЕЛЬНО заполнено." : "")
       : (payload.forceReply
           ? 'should_reply ДОЛЖЕН быть true. Напиши живой короткий ответ в reply_text.'
           : 'Если отвечать не нужно — should_reply: false, reply_text: "".')

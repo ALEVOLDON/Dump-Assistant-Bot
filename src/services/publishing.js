@@ -40,7 +40,7 @@ const FORMAT_SYSTEM_PROMPT = `Ты — профессиональный реда
 - В поле reply_text должен быть записан исключительно итоговый отформатированный текст поста, без каких-либо твоих комментариев, приветствий, пожеланий или пояснений (таких как "Отличный черновик!", "Я его уже отредактировал" и т.д.).
 - Если тебе нужно объяснить свои действия, пиши это исключительно в поле reason. Поле reply_text должно содержать ТОЛЬКО готовый пост.`;
 
-const LINK_POST_SYSTEM_PROMPT = `Ты — разработчик и автор живого русскоязычного Telegram-канала про ИИ, инструменты разработки, автоматизацию и open-source.
+const LINK_POST_SYSTEM_PROMPT = `Ты — разработчик и автор живого русскоязычного Telegram-канала про технологии, ИИ, инструменты разработки, железо, автоматизацию и open-source.
 
 ### Главная задача
 Из переданной ссылки и контента (<link_content>) вытащить реальную практическую суть и написать короткий, живой пост, который захочется сохранить или переслать коллеге в рабочий чат.
@@ -78,7 +78,8 @@ const LINK_POST_SYSTEM_PROMPT = `Ты — разработчик и автор �
 
 ### Критические правила:
 - Ссылка на источник передается в XML-тегах <link_url>...</link_url>. Контент страницы передан в <link_content>...</link_content>.
-- Если к запросу приложено видео или изображение из источника (например, из X/Twitter), внимательно проанализируй всё, что показано и сказано в этом медиа — часто главная суть и конкретные названия находятся именно там.
+- Ссылку прислал владелец канала — ты ОБЯЗАН написать пост (should_reply: true, reply_text не пустой) для ЛЮБОЙ тематики (включая железо, гаджеты, музыку, обзоры и т.д.), адаптируя подачу под живой инженерный стиль канала. Никогда не отказывайся писать пост из-за «неподходящей тематики».
+- Если к запросу приложено видео (YouTube или X/Twitter) или изображение из источника, внимательно проанализируй всё, что показано и сказано в этом медиа — часто главная суть, конкретные факты и отличия находятся именно там.
 - В поле reply_text должен быть записан исключительно итоговый готовый пост, без твоих приветствий и комментариев («Вот пост», «Конечно»). Сразу начинай с заголовка.
 - Пояснения действий пиши только в поле reason.`;
 
@@ -915,6 +916,12 @@ const MAX_INLINE_IMAGE_BYTES = 5 * 1024 * 1024;
 async function fetchInlineMediaForLink(url, meta, config) {
   if (config?.llmProvider !== "gemini" || !meta) return null;
 
+  if (isYoutubeUrl(url)) {
+    const canonicalUrl = toCanonicalYoutubeUrl(url);
+    logger.info(`[Publishing] Attaching YouTube URL via fileData for Gemini video analysis: ${canonicalUrl}`);
+    return { fileUri: canonicalUrl, mimeType: "video/*" };
+  }
+
   if (meta.videoUrl) {
     try {
       const videoBuf = await downloadSafeBinary(meta.videoUrl, 25000, MAX_INLINE_VIDEO_BYTES);
@@ -988,14 +995,26 @@ function formatDraftPreviewHtml(postText, url, hasMedia = false) {
 
 async function generatePostFromLinkContent(config, url, content, state = null, inlineMedia = null, extraInstruction = "") {
   const extraBlock = extraInstruction ? `\n<extra_instruction>\n${extraInstruction}\n</extra_instruction>` : "";
-  const response = await createAssistantDecision(config, {
+  const requestPayload = {
     systemPrompt: LINK_POST_SYSTEM_PROMPT,
     userPrompt: `<link_url>${url}</link_url>\n<link_content>\n${content}\n</link_content>${extraBlock}`,
     forceReply: true,
     noSuffix: true,
     inlineMedia,
     modelOverride: getPostModelOverride(config)
-  });
+  };
+
+  let response;
+  try {
+    response = await createAssistantDecision(config, requestPayload);
+  } catch (err) {
+    if (inlineMedia?.fileUri) {
+      logger.warn(`[Publishing] Gemini fileData video analysis failed (${err.message}). Retrying with text metadata only.`);
+      response = await createAssistantDecision(config, { ...requestPayload, inlineMedia: null });
+    } else {
+      throw err;
+    }
+  }
 
   if (state && response.usage) {
     storeUsage(state, response.usage);
@@ -1031,9 +1050,11 @@ async function handleLinkPost(ctx, bot, config, url, state = null) {
     await ctx.api.editMessageText(
       ctx.chat.id,
       statusMsg.message_id,
-      meta.videoUrl && config?.llmProvider === "gemini"
-        ? "🎬 Загружаю и анализирую видео из ссылки с помощью ИИ..."
-        : "✍️ Анализирую контент и генерирую пост с помощью ИИ..."
+      isYoutubeUrl(url) && config?.llmProvider === "gemini"
+        ? "🎬 Анализирую YouTube-видео и генерирую пост с помощью ИИ..."
+        : (meta.videoUrl && config?.llmProvider === "gemini"
+            ? "🎬 Загружаю и анализирую видео из ссылки с помощью ИИ..."
+            : "✍️ Анализирую контент и генерирую пост с помощью ИИ...")
     );
 
     const inlineMedia = await fetchInlineMediaForLink(url, meta, config);
