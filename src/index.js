@@ -25,16 +25,16 @@ if (!fs.existsSync(config.dataDir)) {
 }
 
 const promptText = fs.readFileSync(config.promptPath, "utf8");
-let botOptions = {};
+const botOptions = {
+  client: {
+    timeoutSeconds: 60,
+  },
+};
 if (process.env.SOCKS_PROXY) {
   try {
     const { SocksProxyAgent } = require("socks-proxy-agent");
-    botOptions = {
-      client: {
-        baseFetchConfig: {
-          agent: new SocksProxyAgent(process.env.SOCKS_PROXY),
-        },
-      },
+    botOptions.client.baseFetchConfig = {
+      agent: new SocksProxyAgent(process.env.SOCKS_PROXY),
     };
   } catch (e) {
     console.warn("socks-proxy-agent not available, proceeding without proxy");
