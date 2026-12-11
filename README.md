@@ -20,10 +20,12 @@ By default, the project is configured to use the Gemini cloud model. OpenAI and 
 
 ## Features
 
-- **🎙 Audio Post Versions (`/postaudio` & `/tts`):** Experimental Gemini 2.5 Flash TTS integration that rewrites posts into natural spoken podcast scripts, synthesizes lifelike Russian speech, encodes to MP3 via `ffmpeg` (with WAV fallback), and attaches a silent audio player right under the channel post.
-- **🎬 Native YouTube Player & Thumbnail Fallback:** Automatically canonicalizes YouTube links, publishes with Telegram's interactive in-app video player, and falls back to `sendPhoto` with video thumbnail if the crawler fails or returns 429.
-- **Telegraph Longreads & Articles (`/article`):** Automatically format and publish longform articles and drafts directly to Telegraph with native **Instant View** preview in the channel.
-- **🎨 Brand AI Cover Generation (Google Gemini & FLUX):** If no cover image is attached, AI drafts a visual prompt and generates a widescreen 16:9 illustration in the DUMP brand visual style (Cyber, Solar, Emerald, Void palettes) via **Google Gemini** (`gemini-2.5-flash-image`) with cascade fallback to Pollinations FLUX. Strictly filters out text and typography artifacts.
+- **👁 Interactive Preview & Scheduled Queue (`/queue`):** Link posts and `/article` longreads open in an interactive DM preview with **Publish / Queue / Rewrite / Add author note / Cancel** buttons before touching the live channel. Queued posts publish automatically in configured timezone slots (`QUEUE_SLOTS`, `QUEUE_TIMEZONE`).
+- **📄 One-Click Habr / VC.ru Export:** Every published Telegraph article includes an inline **Export for Habr / VC.ru** button generating clean Markdown with standard blockquotes and a native channel CTA footer.
+- **🎬 Native YouTube & X/Twitter Video Analysis:** Analyzes YouTube videos natively via Gemini (`fileData`) and X/Twitter video/image media, quoted tweets, and link cards (`inlineData`), with interactive YouTube player and thumbnail fallback.
+- **🎙 Audio Post Versions (`/postaudio` & `/tts`):** Gemini 3.8 Flash TTS integration (`gemini-3.8-flash-tts`) that rewrites posts into natural spoken podcast scripts, synthesizes lifelike Russian speech, encodes to MP3 via `ffmpeg` (with WAV fallback), and attaches a silent audio player right under the channel post.
+- **Telegraph Longreads & Articles (`/article`):** Automatically format and publish longform articles and drafts to Telegraph with native **Instant View**, LLM output validation + auto-retry, thinking-part filtering, and DM preview confirmation.
+- **🎨 Brand AI Cover Generation (Nano Banana 3 & FLUX):** If no cover image is attached, AI drafts a visual prompt and generates a widescreen 16:9 illustration in the DUMP brand visual style (Cyber, Solar, Emerald, Void palettes) via **Google Gemini Nano Banana 3** (`gemini-nano-banana-3`) with cascade fallback to Pollinations FLUX. Strictly filters out text and typography artifacts.
 - **🏷 Smart Hashtags:** Automatically extracts and appends 3–6 relevant hashtags for navigation.
 - **Expandable Blockquotes (`<blockquote expandable>`):** Formats extensive parameters, quotes, and technical details into Telegram expandable quotes (`**>` / `> [!expandable]`).
 - **Native Formatting (Telegram Bot API 10.2+):** The bot supports sending Rich Messages (native tables, lists, LaTeX formulas) by converting Markdown to HTML using the `marked` library. It includes full support for native math rendering (`tg-math` and `tg-math-block`) and an automatic safety fallback to standard text messages for older Telegram clients.
@@ -36,7 +38,7 @@ By default, the project is configured to use the Gemini cloud model. OpenAI and 
 - **First Comment Mode:** Automatically leaves a brief comment under new channel posts.
 - **Post Publishing (via DM):** The owner can send `/post <Markdown text>` (with optional image) directly to the bot to publish beautiful Rich posts to the channel. Media files are saved to the Vercel site's `public/media` folder and served via a persistent URL. Posts longer than 3800 characters automatically route to Telegraph article mode.
 - **Publishing from Links:** Send any link to the bot's DM. It automatically downloads the page content, generates a structured post using AI, appends the source link, and publishes it. Alternatively, use `/postlink <url>`.
-- **Owner Commands:** `/article`, `/post`, `/postaudio`, `/tts`, `/postlink`, `/ephemeral`, `/status`, `/usage`, `/on`, `/off`, `/chatid`.
+- **Owner Commands:** `/article`, `/post`, `/postaudio`, `/tts`, `/postlink`, `/queue`, `/ephemeral`, `/status`, `/usage`, `/on`, `/off`, `/chatid`.
 - **Security Hardening:** Constant-time WebApp HMAC verification (`timingSafeEqual`), IPv4/IPv6 SSRF protection (including hex-encoded IPv4-mapped IPv6 and decompression limits), atomic `state.json` writes, Gemini API key sent via `x-goog-api-key` header, and async shell-free Git deploys.
 - **Anti-spam & Focus:** Only replies to direct mentions, questions, and helpful requests, ignoring noise.
 
@@ -215,12 +217,13 @@ Ollama environment variables can be left in `.env`: they are ignored unless `LLM
 
 ## Commands
 
-- `/article <text>` - Format and publish longread to Telegraph with Instant View, brand Gemini AI cover, and hashtags.
-- `/articleraw <text>` - Publish directly to Telegraph without LLM reformatting.
+- `/article <text>` - Generate a Telegraph longread with Instant View, brand Nano Banana 3 cover, Habr/VC.ru export, and interactive DM preview before publishing.
+- `/articleraw <text>` - Publish directly to Telegraph without LLM reformatting or preview.
 - `/post <text>` - Publish markdown post to channel (sent via DM to the bot, supports Markdown and attaching one image).
 - `/postaudio <text>` / `/postaudioraw <text>` - Publish post (with optional image) and attach a silent MP3 audio version via Gemini TTS. Supports `[voice:Charon]` override.
 - `/tts <text>` - Preview Gemini TTS narration privately in DM without publishing to the channel.
-- `/postlink <url>` - Generate and publish a post based on link content. Also works by sending a bare link without the command.
+- `/postlink <url>` - Analyze link (including YouTube & X/Twitter video/media) and open an interactive DM preview with Publish / Queue / Rewrite / Add note buttons. Also works by sending a bare link without the command.
+- `/queue` / `/queue clear` - Inspect, publish early, delete, or clear scheduled posts in the publication queue.
 - `/ephemeral <on/off>` - Enable or disable private (ephemeral) replies in groups. Shows current status if called without arguments.
 - `/chatid` - Show ID of the current chat and thread.
 - `/status` - Show active mode, model, and database stats.
@@ -245,8 +248,13 @@ Additional environment variables:
 - `WEBSITE_REPO_PATH` - Path to Vercel website folder (e.g., `portfolio-clone`).
 - `MEDIA_PUBLIC_BASE_URL` - Public URL for uploaded media (e.g., `https://alevoldon.com/media`).
 - `MEDIA_AUTO_DEPLOY` - Automatically commit and push media to Git (`true`/`false`).
-- `GEMINI_TTS_MODEL` - Gemini TTS model for `/postaudio` and `/tts` (default: `gemini-2.5-flash-preview-tts`).
+- `GEMINI_POST_MODEL` - Dedicated Gemini model for channel posts, link summaries, and articles (default: `gemini-3.8-flash`).
+- `GEMINI_IMAGE_MODEL` - Gemini image model for AI covers (default: `gemini-nano-banana-3`).
+- `GEMINI_TTS_MODEL` - Gemini TTS model for `/postaudio` and `/tts` (default: `gemini-3.8-flash-tts`).
 - `GEMINI_TTS_VOICE` - Prebuilt voice name: `Orus` (default), `Charon`, `Puck`, `Fenrir`, `Kore`, `Aoede`, `Zephyr`.
+- `LINK_POST_PREVIEW` / `ARTICLE_PREVIEW` - Require interactive DM confirmation before publishing link posts / `/article` (default: `true`).
+- `QUEUE_SLOTS` / `QUEUE_TIMEZONE` - Scheduled posting slots (default: `10:30,15:00,19:30`, `Europe/Moscow`).
+- `APPEND_CHANNEL_SIGNATURE` - Automatically append `📢 @channel` footer to posts and articles (default: `true`).
 - `LOG_LEVEL` - Logging level: `error`, `warn`, `info`, `debug`.
 
 ## Verification
