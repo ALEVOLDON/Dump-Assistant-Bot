@@ -44,7 +44,7 @@ module.exports = {
   geminiApiKey: process.env.GEMINI_API_KEY || "",
   geminiModel: process.env.GEMINI_MODEL || "gemini-flash-lite-latest",
   geminiPostModel: (process.env.GEMINI_POST_MODEL || "gemini-3.8-flash").trim(),
-  geminiImageModel: process.env.GEMINI_IMAGE_MODEL || "gemini-3.1-flash-image",
+  geminiImageModel: process.env.GEMINI_IMAGE_MODEL || "gemini-nano-banana-3",
   geminiTtsModel: process.env.GEMINI_TTS_MODEL || "gemini-3.8-flash-tts",
   geminiTtsVoice: process.env.GEMINI_TTS_VOICE || "Orus",
   geminiBaseUrl: (process.env.GEMINI_BASE_URL || "https://generativelanguage.googleapis.com/v1beta").replace(/\/$/, ""),
@@ -78,6 +78,7 @@ module.exports = {
   mediaAutoDeploy: readBoolean("MEDIA_AUTO_DEPLOY", true),
   linkPostAutoCover: readBoolean("LINK_POST_AUTO_COVER", false),
   linkPostPreview: readBoolean("LINK_POST_PREVIEW", true),
+  articlePreview: readBoolean("ARTICLE_PREVIEW", true),
   appendChannelSignature: readBoolean("APPEND_CHANNEL_SIGNATURE", true),
   queueSlots: (process.env.QUEUE_SLOTS || "10:30,15:00,19:30")
     .split(",")

@@ -558,6 +558,142 @@ describe("Publishing Commands and LLM Formatting", () => {
       globalThis.fetch = originalFetch;
     }
   });
+
+  it("validates generated articles and retries once on stub output while ignoring thought parts", async () => {
+    const { validateGeneratedArticle, generateArticleWithLlm } = require("../src/services/publishing");
+
+    assert.equal(validateGeneratedArticle("Это не должно отображаться", "Длинный черновик статьи").valid, false);
+    assert.equal(validateGeneratedArticle("Длинный текст без заголовка ".repeat(20), "черновик").valid, false);
+
+    const validArticle =
+      "# 🚀 AV // LAB: интерактивное портфолио\n" +
+      "<!-- image_prompt: Glowing cyan wireframe mesh -->\n\n" +
+      "Подробный разбор архитектуры аудио-визуального портфолио на Three.js, GLSL-шейдерах и Web Audio API. ".repeat(4) +
+      "\n\n#ThreeJS #WebAudio";
+    assert.equal(validateGeneratedArticle(validArticle, "черновик").valid, true);
+
+    const originalFetch = globalThis.fetch;
+    let calls = 0;
+    globalThis.fetch = mock.fn(async () => {
+      calls++;
+      const replyText = calls === 1 ? "Это не должно отображаться" : validArticle;
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  { thought: true, text: "Internal reasoning that is not JSON" },
+                  {
+                    text: JSON.stringify({
+                      should_reply: true,
+                      reply_text: replyText,
+                      reason: "ok"
+                    })
+                  }
+                ]
+              }
+            }
+          ]
+        })
+      };
+    });
+
+    const mockConfig = {
+      llmProvider: "gemini",
+      geminiBaseUrl: "https://generativelanguage.googleapis.com/v1beta",
+      geminiModel: "gemini-3.5-flash-lite",
+      geminiPostModel: "gemini-4-hydrogen",
+      geminiApiKey: "fake-key",
+      llmTimeoutMs: 5000
+    };
+
+    try {
+      const result = await generateArticleWithLlm(mockConfig, "Запустил AV // LAB — интерактивное аудио-визуальное портфолио");
+      assert.equal(calls, 2);
+      assert.equal(result, validArticle);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it("shows preview confirmation with buttons for /article instead of publishing immediately", async () => {
+    const { handleArticleCommand } = require("../src/services/publishing");
+    const originalFetch = globalThis.fetch;
+    const validArticle =
+      "# 🚀 Тестовая статья для предпросмотра\n" +
+      "<!-- image_prompt: Minimalist glowing crystal -->\n\n" +
+      "Подробный абзац текста статьи с фактами, техническими деталями и выводами для читателей канала. ".repeat(4) +
+      "\n\n#AI #Tech";
+
+    globalThis.fetch = mock.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        candidates: [
+          {
+            content: {
+              parts: [
+                {
+                  text: JSON.stringify({
+                    should_reply: true,
+                    reply_text: validArticle,
+                    reason: "ok"
+                  })
+                }
+              ]
+            }
+          }
+        ]
+      })
+    }));
+
+    const edits = [];
+    const ctx = {
+      chat: { id: 100 },
+      from: { id: 1 },
+      reply: async () => ({ message_id: 42 }),
+      api: {
+        editMessageText: async (_chatId, _msgId, text, extra) => {
+          edits.push({ text, extra });
+        }
+      }
+    };
+    const bot = {
+      api: {
+        sendMessage: mock.fn(async () => ({})),
+        sendPhoto: mock.fn(async () => ({}))
+      }
+    };
+    const config = {
+      llmProvider: "gemini",
+      geminiBaseUrl: "https://generativelanguage.googleapis.com/v1beta",
+      geminiModel: "gemini-3.5-flash-lite",
+      geminiPostModel: "gemini-4-hydrogen",
+      geminiApiKey: "fake-key",
+      llmTimeoutMs: 5000,
+      channelChatId: "-1001234567",
+      articlePreview: true
+    };
+
+    try {
+      const handled = await handleArticleCommand(ctx, bot, config, { text: "/article Черновик про тест" });
+      assert.equal(handled, true);
+      assert.equal(bot.api.sendMessage.mock.callCount(), 0);
+      assert.equal(bot.api.sendPhoto.mock.callCount(), 0);
+      const previewEdit = edits.at(-1);
+      assert.match(previewEdit.text, /Предпросмотр статьи/);
+      assert.match(previewEdit.text, /Тестовая статья для предпросмотра/);
+      const buttons = previewEdit.extra?.reply_markup?.inline_keyboard?.flat() || [];
+      assert.ok(buttons.some((b) => /^article:pub:[a-f0-9]+$/.test(b.callback_data)));
+      assert.ok(buttons.some((b) => /^article:regen:[a-f0-9]+$/.test(b.callback_data)));
+      assert.ok(buttons.some((b) => /^article:cancel:[a-f0-9]+$/.test(b.callback_data)));
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
 });
 
 

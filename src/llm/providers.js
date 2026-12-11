@@ -88,7 +88,9 @@ async function createGeminiDecision(config, payload) {
   }
 
   const data = await response.json();
-  const content = data.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+  const responseParts = data.candidates?.[0]?.content?.parts || [];
+  const answerPart = responseParts.find((p) => !p.thought && typeof p.text === "string") || responseParts[0];
+  const content = answerPart?.text || "{}";
   const usage = data.usageMetadata || {};
 
   const parsed = parseDecisionJson(content);

@@ -208,24 +208,64 @@ async function reformatPostWithLlm(config, postText, state = null) {
   throw new Error(`Модель не вернула текст (reason: ${formatResponse.result.reason || "unknown"})`);
 }
 
-async function generateArticleWithLlm(config, articleText, state = null) {
-  const response = await createAssistantDecision(config, {
-    systemPrompt: ARTICLE_SYSTEM_PROMPT,
-    userPrompt: `<draft_to_article>\n${articleText}\n</draft_to_article>`,
-    forceReply: true,
-    noSuffix: true,
-    modelOverride: getPostModelOverride(config)
-  });
+function validateGeneratedArticle(markdown, sourceDraft = "") {
+  const raw = String(markdown || "").trim();
+  if (!raw) {
+    return { valid: false, reason: "пустой ответ" };
+  }
+  const clean = raw.replace(/<!--\s*image_prompt:\s*[\s\S]*?-->/gi, "").trim();
+  const minLen = Math.min(250, Math.max(120, Math.floor(String(sourceDraft || "").trim().length * 0.5)));
+  if (clean.length < minLen) {
+    return { valid: false, reason: `слишком короткий текст (${clean.length} симв.)` };
+  }
+  if (!/^#\s+\S/m.test(clean)) {
+    return { valid: false, reason: "отсутствует заголовок # ..." };
+  }
+  return { valid: true, reason: "" };
+}
 
-  if (state && response.usage) {
-    storeUsage(state, response.usage);
-    scheduleStateWrite(config.statePath, state);
+async function generateArticleWithLlm(config, articleText, state = null, extraInstruction = "") {
+  const maxAttempts = 2;
+  let lastValidationReason = "";
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const extraParts = [];
+    if (extraInstruction) {
+      extraParts.push(`<extra_instruction>\n${extraInstruction}\n</extra_instruction>`);
+    }
+    if (attempt > 1 && lastValidationReason) {
+      extraParts.push(
+        `<retry_note>\nПредыдущий ответ был отклонён (${lastValidationReason}). ` +
+        `Обязательно верни полноценную структурированную статью в Markdown, начинающуюся с заголовка "# ...", ` +
+        `со скрытым тегом <!-- image_prompt: ... -->, разделами и хештегами в поле reply_text.\n</retry_note>`
+      );
+    }
+    const suffix = extraParts.length ? `\n${extraParts.join("\n")}` : "";
+
+    const response = await createAssistantDecision(config, {
+      systemPrompt: ARTICLE_SYSTEM_PROMPT,
+      userPrompt: `<draft_to_article>\n${articleText}\n</draft_to_article>${suffix}`,
+      forceReply: true,
+      noSuffix: true,
+      modelOverride: getPostModelOverride(config)
+    });
+
+    if (state && response.usage) {
+      storeUsage(state, response.usage);
+      scheduleStateWrite(config.statePath, state);
+    }
+
+    const candidate = (response.result.reply_text || "").trim();
+    const check = validateGeneratedArticle(candidate, articleText);
+    if (check.valid) {
+      return candidate;
+    }
+
+    lastValidationReason = check.reason;
+    logger.warn(`[Article] Invalid LLM article output on attempt ${attempt}/${maxAttempts}: ${check.reason} (preview: ${candidate.slice(0, 80)})`);
   }
 
-  if (response.result.reply_text) {
-    return response.result.reply_text.trim();
-  }
-  throw new Error(`Модель не вернула текст статьи (reason: ${response.result.reason || "unknown"})`);
+  throw new Error(`Модель вернула некорректный текст статьи (${lastValidationReason || "unknown"}). Публикация отменена — попробуйте ещё раз.`);
 }
 
 function buildMediaHtmlTag(mediaType, directUrl, fileName) {
@@ -779,9 +819,41 @@ async function handleArticleCommand(ctx, bot, config, msg, state = null, options
       } catch {}
     };
 
+    if (!isArticleRaw && config?.articlePreview !== false) {
+      pruneExpiringMap(pendingArticleDrafts);
+      const draftId = crypto.randomBytes(4).toString("hex");
+      const { mediaFileId, mediaType } = extractMediaFromMessage(msg || {});
+      const hasPhoto = Boolean(mediaFileId && mediaType === "photo");
+      pendingArticleDrafts.set(draftId, {
+        id: draftId,
+        draftText,
+        finalMarkdown,
+        originalMsg: msg,
+        hasPhoto,
+        chatId: ctx.chat.id,
+        previewMessageId: statusMsg.message_id,
+        ownerId: ctx.from?.id,
+        createdAt: Date.now()
+      });
+
+      const previewHtml = formatArticlePreviewHtml(finalMarkdown, hasPhoto);
+      await ctx.api.editMessageText(
+        ctx.chat.id,
+        statusMsg.message_id,
+        previewHtml,
+        {
+          parse_mode: "HTML",
+          disable_web_page_preview: true,
+          reply_markup: buildArticleDraftKeyboard(draftId)
+        }
+      );
+      logger.info(`[Article] Preview created (${draftId}) for owner`);
+      return true;
+    }
+
     await onStatusUpdate("⚡️ Публикую страницу на Telegraph и отправляю анонс в канал...");
 
-    const { articleUrl, postLink, title, coverGenerated, coverProvider, hashtags, cleanMarkdown } = await createAndPublishArticle(
+    const { successMsg, replyMarkup } = await publishArticleAndBuildSuccessMessage(
       bot,
       config,
       finalMarkdown,
@@ -789,28 +861,6 @@ async function handleArticleCommand(ctx, bot, config, msg, state = null, options
       state,
       onStatusUpdate
     );
-
-    const exportId = storeArticleExport({
-      title,
-      cleanMarkdown: cleanMarkdown || finalMarkdown,
-      articleUrl,
-      channelUsername: config.channelUsername || ""
-    });
-
-    let successMsg = `✅ <b>Статья успешно опубликована!</b>\n\n` +
-      `📰 <b>Заголовок:</b> ${escapeHtml(title)}\n` +
-      `🌐 <b>Telegraph (Instant View):</b> ${escapeHtml(articleUrl)}\n` +
-      `📢 <b>Пост в канале:</b> ${escapeHtml(postLink)}`;
-
-    if (coverGenerated) {
-      const providerLabel = coverProvider === "gemini" ? "Google Gemini" : "FLUX";
-      successMsg += `\n🎨 <b>Обложка:</b> Сгенерирована нейросетью ${providerLabel}`;
-    }
-    if (hashtags) {
-      successMsg += `\n🏷 <b>Теги:</b> ${escapeHtml(hashtags)}`;
-    }
-
-    const replyMarkup = new InlineKeyboard().text("📄 Экспорт для Habr / VC.ru", `article:export:${exportId}`);
 
     await ctx.api.editMessageText(
       ctx.chat.id,
@@ -952,8 +1002,77 @@ async function fetchInlineMediaForLink(url, meta, config) {
 
 const DRAFT_TTL_MS = 24 * 60 * 60 * 1000;
 const pendingDrafts = new Map();
+const pendingArticleDrafts = new Map();
 const pendingNoteByUser = new Map();
 const articleExportCache = new Map();
+
+function buildArticleDraftKeyboard(draftId) {
+  return new InlineKeyboard()
+    .text("✅ Опубликовать", `article:pub:${draftId}`)
+    .text("🔄 Переписать", `article:regen:${draftId}`)
+    .row()
+    .text("❌ Отмена", `article:cancel:${draftId}`);
+}
+
+function formatArticlePreviewHtml(markdown, hasPhoto = false) {
+  const meta = extractArticleMetadata(markdown);
+  const mediaHint = hasPhoto ? "🖼 ваше фото" : "🎨 AI-обложка";
+  const charCount = (meta.cleanMarkdown || "").length;
+  const teaserHtml = meta.teaser
+    ? markdownToHtml(meta.teaser, false)
+        .replace(/<img[^>]*>/gi, "")
+        .replace(/<video[^>]*>/gi, "")
+        .trim()
+    : "";
+
+  const parts = [
+    `<b>👁 Предпросмотр статьи</b> (${mediaHint}, ${charCount} симв.)`,
+    "",
+    `📰 <b>${escapeHtml(meta.title)}</b>`
+  ];
+  if (teaserHtml) {
+    parts.push("", truncateHtmlSafely(teaserHtml, 700));
+  }
+  if (meta.hashtags) {
+    parts.push("", `🏷 ${escapeHtml(meta.hashtags)}`);
+  }
+  parts.push("", "<i>Нажмите «Опубликовать», чтобы создать страницу на Telegraph и отправить анонс в канал.</i>");
+  return parts.join("\n");
+}
+
+async function publishArticleAndBuildSuccessMessage(bot, config, finalMarkdown, msg, state, onStatusUpdate) {
+  const { articleUrl, postLink, title, coverGenerated, coverProvider, hashtags, cleanMarkdown } = await createAndPublishArticle(
+    bot,
+    config,
+    finalMarkdown,
+    msg,
+    state,
+    onStatusUpdate
+  );
+
+  const exportId = storeArticleExport({
+    title,
+    cleanMarkdown: cleanMarkdown || finalMarkdown,
+    articleUrl,
+    channelUsername: config.channelUsername || ""
+  });
+
+  let successMsg = `✅ <b>Статья успешно опубликована!</b>\n\n` +
+    `📰 <b>Заголовок:</b> ${escapeHtml(title)}\n` +
+    `🌐 <b>Telegraph (Instant View):</b> ${escapeHtml(articleUrl)}\n` +
+    `📢 <b>Пост в канале:</b> ${escapeHtml(postLink)}`;
+
+  if (coverGenerated) {
+    const providerLabel = coverProvider === "gemini" ? "Google Gemini" : "FLUX";
+    successMsg += `\n🎨 <b>Обложка:</b> Сгенерирована нейросетью ${providerLabel}`;
+  }
+  if (hashtags) {
+    successMsg += `\n🏷 <b>Теги:</b> ${escapeHtml(hashtags)}`;
+  }
+
+  const replyMarkup = new InlineKeyboard().text("📄 Экспорт для Habr / VC.ru", `article:export:${exportId}`);
+  return { successMsg, replyMarkup, articleUrl, postLink, title };
+}
 
 function pruneExpiringMap(map, ttlMs = DRAFT_TTL_MS) {
   const cutoff = Date.now() - ttlMs;
@@ -1306,6 +1425,87 @@ function registerPublishingCallbacks(bot, { config, state }) {
     }
   });
 
+  bot.callbackQuery(/^article:(pub|regen|cancel):([a-f0-9]+)$/, async (ctx) => {
+    if (!isOwner(config, ctx.from?.id)) {
+      await ctx.answerCallbackQuery({ text: "Нет доступа", show_alert: true });
+      return;
+    }
+
+    const action = ctx.match[1];
+    const draftId = ctx.match[2];
+    const draft = pendingArticleDrafts.get(draftId);
+
+    if (!draft) {
+      await ctx.answerCallbackQuery({ text: "Черновик статьи устарел или уже обработан", show_alert: true });
+      return;
+    }
+
+    if (action === "cancel") {
+      pendingArticleDrafts.delete(draftId);
+      await ctx.answerCallbackQuery({ text: "Отменено" });
+      await ctx.editMessageText("🗑 Черновик статьи отменён.").catch(() => {});
+      return;
+    }
+
+    if (action === "regen") {
+      await ctx.answerCallbackQuery({ text: "Переписываю статью..." });
+      await ctx.editMessageText("🔄 Переписываю статью с помощью ИИ...").catch(() => {});
+      try {
+        const regenerated = await generateArticleWithLlm(
+          config,
+          draft.draftText,
+          state,
+          "Перепиши статью иначе: сделай структуру ещё чётче, заголовок ярче и конкретнее, сохранив все факты и ссылки."
+        );
+        draft.finalMarkdown = regenerated;
+        const previewHtml = formatArticlePreviewHtml(regenerated, draft.hasPhoto);
+        await ctx.editMessageText(previewHtml, {
+          parse_mode: "HTML",
+          disable_web_page_preview: true,
+          reply_markup: buildArticleDraftKeyboard(draftId)
+        });
+      } catch (err) {
+        logger.error(`[Article] Regenerate failed: ${err.message}`);
+        const previewHtml = formatArticlePreviewHtml(draft.finalMarkdown, draft.hasPhoto);
+        await ctx.editMessageText(previewHtml, {
+          parse_mode: "HTML",
+          disable_web_page_preview: true,
+          reply_markup: buildArticleDraftKeyboard(draftId)
+        }).catch(() => {});
+        await ctx.reply(`❌ Ошибка перегенерации статьи: ${err.message}`);
+      }
+      return;
+    }
+
+    if (action === "pub") {
+      pendingArticleDrafts.delete(draftId);
+      await ctx.answerCallbackQuery({ text: "Публикую статью..." });
+      const onStatusUpdate = async (text) => {
+        try {
+          await ctx.editMessageText(text);
+        } catch {}
+      };
+      await onStatusUpdate("⚡️ Публикую страницу на Telegraph и отправляю анонс в канал...");
+      try {
+        const { successMsg, replyMarkup } = await publishArticleAndBuildSuccessMessage(
+          bot,
+          config,
+          draft.finalMarkdown,
+          draft.originalMsg,
+          state,
+          onStatusUpdate
+        );
+        await ctx.editMessageText(successMsg, {
+          parse_mode: "HTML",
+          reply_markup: replyMarkup
+        });
+      } catch (err) {
+        logger.error(`[Article] Draft publish failed: ${err.message}`);
+        await ctx.editMessageText(`❌ Ошибка публикации статьи: ${err.message}`).catch(() => {});
+      }
+    }
+  });
+
   bot.callbackQuery(/^article:export:([a-f0-9]+)$/, async (ctx) => {
     if (!isOwner(config, ctx.from?.id)) {
       await ctx.answerCallbackQuery({ text: "Нет доступа", show_alert: true });
@@ -1517,6 +1717,8 @@ module.exports = {
   handleArticleCommand,
   createAndPublishArticle,
   generateArticleWithLlm,
+  validateGeneratedArticle,
+  formatArticlePreviewHtml,
   extractArticleMetadata,
   buildArticleAnnouncement,
   buildHabrExportMarkdown,
