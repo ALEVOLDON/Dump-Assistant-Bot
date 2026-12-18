@@ -41,3 +41,11 @@
   background: var(--surface-2);
   border: 1px solid var(--border);
 }
+
+video::cue {
+  background: rgba(9, 9, 11, 0.86);
+  color: #f4f4f5;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 0.92rem;
+  line-height: 1.4;
+}

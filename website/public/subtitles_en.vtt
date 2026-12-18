@@ -1,0 +1,19 @@
+WEBVTT
+
+00:00:00.200 --> 00:00:10.900
+Dump Assistant Bot v0.9.0. An open-source Telegram assistant for channels and discussion groups, built on Node.js and powered by Gemini Helium.
+
+00:00:11.300 --> 00:00:22.300
+Each task uses the right model. Gemini 3.5 Flash Lite handles fast chat replies, while Gemini Helium with medium thinking writes posts, link summaries, and longreads.
+
+00:00:22.700 --> 00:00:34.100
+Drop a URL, a YouTube video, or an X post with video. The bot extracts concrete facts, avoids generic AI filler, normalizes layout, and sends a clean preview before publishing.
+
+00:00:34.500 --> 00:00:46.000
+Manage everything from a quiet monochrome Mini App admin panel. Switch chat and post models, adjust thinking level, check token usage, or compose posts right from Telegram.
+
+00:00:46.400 --> 00:00:56.900
+Simple commands for owners, hardened security by default: timing-safe WebApp authentication, SSRF and DNS rebinding protection, and atomic state writes.
+
+00:00:57.300 --> 00:01:04.600
+Clone the repo, configure your Gemini key, and launch in minutes. Dump Assistant Bot — open source on GitHub.
