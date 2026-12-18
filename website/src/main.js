@@ -14,6 +14,7 @@ const translations = {
     hero_cta_github: 'View on GitHub',
     hero_docs: 'Read documentation',
     demo_caption: 'Overview v0.9.0 — architecture, models, link/video posts, Mini App, commands & security',
+    subtitle_placeholder: 'Subtitles will appear here during playback',
     models_title: 'Right model for each task',
     models_desc: 'High-volume chat replies stay cheap and instant; editorial posts and longreads run on Gemini Helium with configurable thinking level.',
     m1_label: 'Chat & comments',
@@ -81,6 +82,7 @@ const translations = {
     hero_cta_github: 'Открыть GitHub',
     hero_docs: 'Документация',
     demo_caption: 'Обзор v0.9.0 — архитектура, модели, посты из ссылок и видео, Mini App, команды и безопасность',
+    subtitle_placeholder: 'Здесь появятся субтитры во время воспроизведения',
     models_title: 'Своя модель под каждую задачу',
     models_desc: 'Короткие ответы в чате остаются быстрыми и дешёвыми, а посты и статьи пишутся на Gemini Helium с настраиваемым thinking level.',
     m1_label: 'Чат и комментарии',
@@ -137,6 +139,44 @@ const translations = {
   }
 };
 
+const VIDEO_SUBTITLES = {
+  ru: [
+    { start: 0.0, end: 11.1, text: 'Dump Assistant Bot v0.9.0 — open-source ассистент для Telegram-каналов и обсуждений на Node.js и Gemini Helium.' },
+    { start: 11.1, end: 22.5, text: 'Под каждую задачу своя модель: Gemini 3.5 Flash Lite быстро отвечает в чатах, а Gemini Helium (medium thinking) пишет посты, разборы и статьи.' },
+    { start: 22.5, end: 34.3, text: 'Отправьте ссылку, YouTube или пост из X с видео — бот вытащит факты без ИИ-воды, поправит вёрстку и пришлёт превью перед публикацией.' },
+    { start: 34.3, end: 46.2, text: 'Управляйте всем из минималистичной Mini App админки: переключайте модели, thinking level, следите за токенами и публикуйте посты прямо из Telegram.' },
+    { start: 46.2, end: 57.1, text: 'Простые команды для владельца и усиленная безопасность: timing-safe авторизация WebApp, защита от SSRF и DNS rebinding, атомарная запись state.json.' },
+    { start: 57.1, end: 65.5, text: 'Склонируйте репозиторий, добавьте ключ Gemini API и запускайте за пару минут. Dump Assistant Bot — open source на GitHub.' }
+  ],
+  en: [
+    { start: 0.0, end: 11.1, text: 'Dump Assistant Bot v0.9.0. An open-source Telegram assistant for channels and discussion groups, built on Node.js and powered by Gemini Helium.' },
+    { start: 11.1, end: 22.5, text: 'Each task uses the right model. Gemini 3.5 Flash Lite handles fast chat replies, while Gemini Helium with medium thinking writes posts, link summaries, and longreads.' },
+    { start: 22.5, end: 34.3, text: 'Drop a URL, a YouTube video, or an X post with video. The bot extracts concrete facts, avoids generic AI filler, normalizes layout, and sends a clean preview before publishing.' },
+    { start: 34.3, end: 46.2, text: 'Manage everything from a quiet monochrome Mini App admin panel. Switch chat and post models, adjust thinking level, check token usage, or compose posts right from Telegram.' },
+    { start: 46.2, end: 57.1, text: 'Simple commands for owners, hardened security by default: timing-safe WebApp authentication, SSRF and DNS rebinding protection, and atomic state writes.' },
+    { start: 57.1, end: 65.5, text: 'Clone the repo, configure your Gemini key, and launch in minutes. Dump Assistant Bot — open source on GitHub.' }
+  ]
+};
+
+function updateVideoSubtitle() {
+  const video = document.getElementById('demo-video');
+  const box = document.getElementById('video-subtitle');
+  if (!video || !box) return;
+  const cues = VIDEO_SUBTITLES[currentLang] || VIDEO_SUBTITLES.en;
+  const t = video.currentTime;
+  if (t === 0 && video.paused) {
+    const dict = translations[currentLang] || translations.en;
+    box.innerHTML = `<span class="text-zinc-500 text-xs">${dict.subtitle_placeholder}</span>`;
+    return;
+  }
+  const active = cues.find((c) => t >= c.start && t < c.end);
+  if (active) {
+    box.textContent = active.text;
+  } else if (video.ended) {
+    box.textContent = cues[cues.length - 1].text;
+  }
+}
+
 let currentLang = localStorage.getItem('lang') || 'en';
 
 function applyTranslations(lang) {
@@ -150,10 +190,23 @@ function applyTranslations(lang) {
   if (langToggle) langToggle.textContent = lang === 'en' ? 'RU' : 'EN';
   const adminImg = document.getElementById('admin-preview-img');
   if (adminImg) adminImg.src = lang === 'ru' ? './admin_panel_ru.png' : './admin_panel_en.jpg';
+  updateVideoSubtitle();
 }
 
 document.addEventListener('DOMContentLoaded', () => {
   applyTranslations(currentLang);
+
+  const video = document.getElementById('demo-video');
+  if (video) {
+    // Keep native overlay captions off so text on the video is never covered
+    for (const track of Array.from(video.textTracks || [])) {
+      track.mode = 'disabled';
+    }
+    video.addEventListener('timeupdate', updateVideoSubtitle);
+    video.addEventListener('seeked', updateVideoSubtitle);
+    video.addEventListener('play', updateVideoSubtitle);
+    video.addEventListener('ended', updateVideoSubtitle);
+  }
 
   const langToggle = document.getElementById('lang-toggle');
   if (langToggle) {
