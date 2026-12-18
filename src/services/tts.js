@@ -92,6 +92,38 @@ function encodePcmToMp3(pcmBuffer, sampleRate = 24000) {
   });
 }
 
+function encodeWavToMp3(wavBuffer) {
+  return new Promise((resolve, reject) => {
+    const ff = spawn("ffmpeg", [
+      "-hide_banner",
+      "-loglevel", "error",
+      "-i", "pipe:0",
+      "-c:a", "libmp3lame",
+      "-b:a", "96k",
+      "-f", "mp3",
+      "pipe:1"
+    ]);
+
+    const chunks = [];
+    const errChunks = [];
+
+    ff.stdout.on("data", (chunk) => chunks.push(chunk));
+    ff.stderr.on("data", (chunk) => errChunks.push(chunk));
+    ff.on("error", reject);
+    ff.on("close", (code) => {
+      if (code !== 0) {
+        const stderrText = Buffer.concat(errChunks).toString("utf8").trim();
+        reject(new Error(`ffmpeg exited with code ${code}: ${stderrText}`));
+        return;
+      }
+      resolve(Buffer.concat(chunks));
+    });
+
+    ff.stdin.on("error", () => {});
+    ff.stdin.end(wavBuffer);
+  });
+}
+
 /**
  * Готовит живой разговорный скрипт для озвучки из текста поста.
  */
@@ -191,6 +223,36 @@ async function synthesizeSpeechWithGemini({ text, config, voice, styleInstructio
         durationSec: undefined,
         voice: voiceName
       };
+    }
+
+    // Gemini 3.8 Flash TTS returns a ready RIFF/WAVE container (audio/wav), not raw s16le PCM.
+    const isWav =
+      rawMime.toLowerCase().includes("wav") ||
+      (rawBuffer.length >= 12 &&
+        rawBuffer.subarray(0, 4).toString("ascii") === "RIFF" &&
+        rawBuffer.subarray(8, 12).toString("ascii") === "WAVE");
+
+    if (isWav) {
+      try {
+        const mp3Buffer = await encodeWavToMp3(rawBuffer);
+        logger.info(`[TTS] Encoded WAV -> MP3 (${(mp3Buffer.length / 1024).toFixed(1)} KB)`);
+        return {
+          buffer: mp3Buffer,
+          mimeType: "audio/mpeg",
+          fileName: "post-audio.mp3",
+          durationSec: undefined,
+          voice: voiceName
+        };
+      } catch (ffErr) {
+        logger.warn(`[TTS] ffmpeg WAV->MP3 encoding unavailable (${ffErr.message}). Falling back to raw WAV.`);
+        return {
+          buffer: rawBuffer,
+          mimeType: "audio/wav",
+          fileName: "post-audio.wav",
+          durationSec: undefined,
+          voice: voiceName
+        };
+      }
     }
 
     const sampleRate = parsePcmSampleRate(rawMime);
