@@ -43,7 +43,8 @@ module.exports = {
   // Gemini API
   geminiApiKey: process.env.GEMINI_API_KEY || "",
   geminiModel: process.env.GEMINI_MODEL || "gemini-flash-lite-latest",
-  geminiPostModel: (process.env.GEMINI_POST_MODEL || "gemini-3.8-flash").trim(),
+  geminiPostModel: (process.env.GEMINI_POST_MODEL || "gemini-helium").trim(),
+  geminiPostThinkingLevel: (process.env.GEMINI_POST_THINKING_LEVEL || "").trim().toLowerCase(),
   geminiImageModel: process.env.GEMINI_IMAGE_MODEL || "gemini-nano-banana-3",
   geminiTtsModel: process.env.GEMINI_TTS_MODEL || "gemini-3.8-flash-tts",
   geminiTtsVoice: process.env.GEMINI_TTS_VOICE || "Orus",

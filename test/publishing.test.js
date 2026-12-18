@@ -605,7 +605,7 @@ describe("Publishing Commands and LLM Formatting", () => {
       llmProvider: "gemini",
       geminiBaseUrl: "https://generativelanguage.googleapis.com/v1beta",
       geminiModel: "gemini-3.5-flash-lite",
-      geminiPostModel: "gemini-4-hydrogen",
+      geminiPostModel: "gemini-helium",
       geminiApiKey: "fake-key",
       llmTimeoutMs: 5000
     };
@@ -671,7 +671,7 @@ describe("Publishing Commands and LLM Formatting", () => {
       llmProvider: "gemini",
       geminiBaseUrl: "https://generativelanguage.googleapis.com/v1beta",
       geminiModel: "gemini-3.5-flash-lite",
-      geminiPostModel: "gemini-4-hydrogen",
+      geminiPostModel: "gemini-helium",
       geminiApiKey: "fake-key",
       llmTimeoutMs: 5000,
       channelChatId: "-1001234567",
@@ -690,6 +690,63 @@ describe("Publishing Commands and LLM Formatting", () => {
       assert.ok(buttons.some((b) => /^article:pub:[a-f0-9]+$/.test(b.callback_data)));
       assert.ok(buttons.some((b) => /^article:regen:[a-f0-9]+$/.test(b.callback_data)));
       assert.ok(buttons.some((b) => /^article:cancel:[a-f0-9]+$/.test(b.callback_data)));
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it("passes thinkingConfig.thinkingLevel to Gemini when geminiPostThinkingLevel is set", async () => {
+    const { generateArticleWithLlm } = require("../src/services/publishing");
+    const originalFetch = globalThis.fetch;
+    let capturedUrl = "";
+    let capturedBody = null;
+    const validArticle =
+      "# Тест thinkingLevel\n" +
+      "<!-- image_prompt: Minimalist glowing crystal -->\n\n" +
+      "Подробный абзац текста статьи с фактами, техническими деталями и выводами для читателей канала. ".repeat(4) +
+      "\n\n#AI";
+
+    globalThis.fetch = mock.fn(async (url, opts) => {
+      capturedUrl = String(url);
+      capturedBody = JSON.parse(opts.body);
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      should_reply: true,
+                      reply_text: validArticle,
+                      reason: "ok"
+                    })
+                  }
+                ]
+              }
+            }
+          ]
+        })
+      };
+    });
+
+    const mockConfig = {
+      llmProvider: "gemini",
+      geminiBaseUrl: "https://generativelanguage.googleapis.com/v1beta",
+      geminiModel: "gemini-3.5-flash-lite",
+      geminiPostModel: "gemini-helium",
+      geminiPostThinkingLevel: "medium",
+      geminiApiKey: "fake-key",
+      llmTimeoutMs: 5000
+    };
+
+    try {
+      await generateArticleWithLlm(mockConfig, "Черновик статьи");
+      assert.match(capturedUrl, /\/models\/gemini-helium:generateContent$/);
+      assert.deepEqual(capturedBody?.generationConfig?.thinkingConfig, { thinkingLevel: "medium" });
+      assert.equal(capturedBody?.generationConfig?.temperature, 0.7);
     } finally {
       globalThis.fetch = originalFetch;
     }

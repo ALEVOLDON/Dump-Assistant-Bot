@@ -48,7 +48,7 @@ async function createGeminiDecision(config, payload) {
       },
         body: JSON.stringify((() => {
           const genConfig = {
-            temperature: 0.4,
+            temperature: typeof payload.temperature === "number" ? payload.temperature : 0.4,
             maxOutputTokens: 8192,
             responseMimeType: "application/json",
             responseSchema: {
@@ -62,6 +62,10 @@ async function createGeminiDecision(config, payload) {
               required: ["should_reply", "reply_text"]
             }
           };
+
+          if (payload.thinkingLevel) {
+            genConfig.thinkingConfig = { thinkingLevel: payload.thinkingLevel };
+          }
 
           const parts = [
             { text: `${systemContent}\n\n${payload.userPrompt}` },
