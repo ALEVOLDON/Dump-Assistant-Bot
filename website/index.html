@@ -2,7 +2,7 @@
 <html class="dark" lang="en">
 <head>
   <meta charset="utf-8"/>
-  <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+  <meta content="width=device-width, initial-scale=1.0, viewport-fit=cover" name="viewport"/>
   <title>Dump Assistant Bot — Open-source Telegram assistant</title>
   <meta name="description" content="Open-source Telegram assistant for channels and discussion groups powered by Gemini Helium, Gemini 3.5 Flash Lite, OpenAI, or Ollama."/>
   <meta name="theme-color" content="#09090b"/>
@@ -28,11 +28,11 @@
 <body class="bg-[#09090b] text-zinc-100 antialiased">
 
   <!-- Header -->
-  <header class="fixed top-0 inset-x-0 z-50 bg-[#09090b]/90 backdrop-blur border-b border-zinc-800/80">
-    <div class="max-w-6xl mx-auto px-5 h-16 flex items-center justify-between gap-4">
-      <a href="#" class="flex items-center gap-2.5 text-sm font-semibold text-zinc-100 tracking-tight whitespace-nowrap">
-        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-        <span>Dump Assistant Bot</span>
+  <header class="fixed top-0 inset-x-0 z-50 bg-[#09090b]/95 backdrop-blur border-b border-zinc-800/80" style="padding-top: env(safe-area-inset-top);">
+    <div class="max-w-6xl mx-auto px-4 sm:px-5 h-14 sm:h-16 flex items-center justify-between gap-3">
+      <a href="#" class="flex items-center gap-2 text-sm font-semibold text-zinc-100 tracking-tight whitespace-nowrap min-w-0">
+        <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+        <span class="truncate">Dump Assistant Bot</span>
         <span class="hidden sm:inline-block text-xs font-normal text-zinc-500">v0.9.0</span>
       </a>
 
@@ -43,76 +43,76 @@
         <a href="#setup" class="hover:text-zinc-100 transition-colors" data-i18n="nav_setup">Setup</a>
       </nav>
 
-      <div class="flex items-center gap-2.5">
-        <button id="lang-toggle" class="px-2.5 py-1.5 rounded-md border border-zinc-800 bg-zinc-900/70 text-xs font-medium text-zinc-300 hover:border-zinc-700 hover:text-zinc-100 transition-colors">RU</button>
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="lang-toggle" class="min-h-[36px] min-w-[40px] px-2.5 py-1.5 rounded-md border border-zinc-800 bg-zinc-900/70 text-xs font-medium text-zinc-300 hover:border-zinc-700 hover:text-zinc-100 transition-colors">RU</button>
         <a href="https://github.com/ALEVOLDON/Dump-Assistant-Bot" target="_blank" rel="noopener noreferrer" class="hidden sm:inline-flex items-center px-3.5 py-1.5 rounded-md bg-zinc-100 text-zinc-950 text-xs font-semibold hover:bg-white transition-colors" data-i18n="nav_github">GitHub</a>
-        <button id="menu-toggle" class="md:hidden p-2 rounded-md border border-zinc-800 text-zinc-300 hover:text-white" aria-label="Menu">
+        <button id="menu-toggle" class="md:hidden min-h-[36px] min-w-[36px] flex items-center justify-center rounded-md border border-zinc-800 text-zinc-300 hover:text-white" aria-label="Menu">
           <svg id="menu-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
         </button>
       </div>
     </div>
 
-    <div id="mobile-menu" class="hidden md:hidden border-t border-zinc-800 bg-[#09090b] px-5 py-4 flex flex-col gap-3 text-sm text-zinc-300">
-      <a class="mobile-nav-link py-1.5 hover:text-white" href="#features" data-i18n="nav_features">Features</a>
-      <a class="mobile-nav-link py-1.5 hover:text-white" href="#admin" data-i18n="nav_admin">Admin</a>
-      <a class="mobile-nav-link py-1.5 hover:text-white" href="#commands" data-i18n="nav_commands">Commands</a>
-      <a class="mobile-nav-link py-1.5 hover:text-white" href="#setup" data-i18n="nav_setup">Setup</a>
-      <a class="mobile-nav-link mt-1 text-center py-2.5 rounded-md bg-zinc-100 text-zinc-950 font-semibold" href="https://github.com/ALEVOLDON/Dump-Assistant-Bot" target="_blank" rel="noopener noreferrer" data-i18n="nav_github">GitHub</a>
+    <div id="mobile-menu" class="hidden md:hidden border-t border-zinc-800 bg-[#09090b]/98 backdrop-blur px-4 py-3 flex flex-col gap-1 text-sm text-zinc-300">
+      <a class="mobile-nav-link min-h-[44px] flex items-center px-2 rounded-md hover:bg-zinc-900 hover:text-white" href="#features" data-i18n="nav_features">Features</a>
+      <a class="mobile-nav-link min-h-[44px] flex items-center px-2 rounded-md hover:bg-zinc-900 hover:text-white" href="#admin" data-i18n="nav_admin">Admin</a>
+      <a class="mobile-nav-link min-h-[44px] flex items-center px-2 rounded-md hover:bg-zinc-900 hover:text-white" href="#commands" data-i18n="nav_commands">Commands</a>
+      <a class="mobile-nav-link min-h-[44px] flex items-center px-2 rounded-md hover:bg-zinc-900 hover:text-white" href="#setup" data-i18n="nav_setup">Setup</a>
+      <a class="mobile-nav-link mt-2 min-h-[44px] flex items-center justify-center rounded-lg bg-zinc-100 text-zinc-950 font-semibold" href="https://github.com/ALEVOLDON/Dump-Assistant-Bot" target="_blank" rel="noopener noreferrer" data-i18n="nav_github">GitHub</a>
     </div>
   </header>
 
-  <main class="pt-16">
+  <main class="pt-14 sm:pt-16">
 
     <!-- Hero -->
-    <section class="max-w-6xl mx-auto px-5 pt-20 pb-14 md:pt-28 md:pb-20">
+    <section class="max-w-6xl mx-auto px-4 sm:px-5 pt-10 pb-10 sm:pt-20 sm:pb-14 md:pt-28 md:pb-20">
       <div class="max-w-3xl">
-        <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-md border border-zinc-800 bg-zinc-900/60 text-xs text-zinc-400 mb-6" data-i18n="hero_badge">
+        <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-md border border-zinc-800 bg-zinc-900/60 text-[11px] sm:text-xs text-zinc-400 mb-5 sm:mb-6" data-i18n="hero_badge">
           Open-source • Node.js 22+ • Gemini / OpenAI / Ollama
         </div>
-        <h1 class="text-4xl sm:text-5xl md:text-6xl font-bold tracking-tight text-zinc-100 leading-[1.06]" data-i18n="hero_title">
+        <h1 class="text-[32px] sm:text-5xl md:text-6xl font-bold tracking-tight text-zinc-100 leading-[1.08]" data-i18n="hero_title">
           Telegram channel assistant built for real workflows.
         </h1>
-        <p class="mt-5 text-base sm:text-lg text-zinc-400 leading-relaxed max-w-2xl" data-i18n="hero_desc">
+        <p class="mt-4 sm:mt-5 text-[15px] sm:text-lg text-zinc-400 leading-relaxed max-w-2xl" data-i18n="hero_desc">
           Context-aware replies in discussions, clean link and video summaries with Gemini Helium, Telegraph longreads, Gemini TTS audio posts, and a monochrome Mini App admin panel.
         </p>
-        <div class="mt-8 flex flex-wrap gap-3">
-          <a href="#setup" class="inline-flex items-center px-5 py-2.5 rounded-lg bg-zinc-100 text-zinc-950 text-sm font-semibold hover:bg-white transition-colors" data-i18n="hero_cta_start">
+        <div class="mt-6 sm:mt-8 grid grid-cols-2 sm:flex sm:flex-wrap gap-2.5 sm:gap-3">
+          <a href="#setup" class="min-h-[44px] inline-flex items-center justify-center px-4 sm:px-5 py-2.5 rounded-lg bg-zinc-100 text-zinc-950 text-sm font-semibold hover:bg-white transition-colors" data-i18n="hero_cta_start">
             Quick start
           </a>
-          <a href="https://github.com/ALEVOLDON/Dump-Assistant-Bot" target="_blank" rel="noopener noreferrer" class="inline-flex items-center px-5 py-2.5 rounded-lg border border-zinc-800 bg-zinc-900/60 text-zinc-200 text-sm font-medium hover:border-zinc-700 hover:text-white transition-colors" data-i18n="hero_cta_github">
+          <a href="https://github.com/ALEVOLDON/Dump-Assistant-Bot" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center justify-center px-4 sm:px-5 py-2.5 rounded-lg border border-zinc-800 bg-zinc-900/60 text-zinc-200 text-sm font-medium hover:border-zinc-700 hover:text-white transition-colors" data-i18n="hero_cta_github">
             View on GitHub
           </a>
         </div>
       </div>
 
       <!-- Video Presentation -->
-      <div class="mt-14" id="demo">
-        <div class="panel rounded-2xl p-2 sm:p-2.5">
-          <video id="demo-video" controls playsinline preload="metadata" poster="./presentation_poster.jpg" class="w-full rounded-xl aspect-video bg-black">
+      <div class="mt-9 sm:mt-14" id="demo">
+        <div class="panel rounded-xl sm:rounded-2xl p-1.5 sm:p-2.5">
+          <video id="demo-video" controls playsinline preload="metadata" poster="./presentation_poster.jpg" class="w-full rounded-lg sm:rounded-xl aspect-video bg-black">
             <source src="./presentation.mp4" type="video/mp4"/>
             <track kind="subtitles" src="./subtitles_ru.vtt" srclang="ru" label="Русский"/>
             <track kind="subtitles" src="./subtitles_en.vtt" srclang="en" label="English"/>
           </video>
-          <div id="video-subtitle" class="mt-2 px-4 py-3 rounded-xl bg-[#0c0c0f] border border-zinc-800/80 min-h-[3.5rem] flex items-center justify-center text-center text-sm sm:text-[15px] leading-snug text-zinc-200 transition-opacity duration-200">
+          <div id="video-subtitle" class="mt-2 px-3 sm:px-4 py-2.5 sm:py-3 rounded-lg sm:rounded-xl bg-[#0c0c0f] border border-zinc-800/80 min-h-[3.25rem] sm:min-h-[3.5rem] flex items-center justify-center text-center text-[13px] sm:text-[15px] leading-snug text-zinc-200 transition-opacity duration-200">
             <span class="text-zinc-500 text-xs" data-i18n="subtitle_placeholder">Subtitles will appear here during playback</span>
           </div>
         </div>
-        <div class="mt-3 flex flex-wrap justify-between gap-2 text-xs text-zinc-500 px-1">
+        <div class="mt-2.5 flex flex-col sm:flex-row sm:justify-between gap-1 text-[11px] sm:text-xs text-zinc-500 px-1">
           <span data-i18n="demo_caption">Overview v0.9.0 — architecture, models, link/video posts, Mini App, commands &amp; security</span>
-          <span>1280×720 • Gemini 3.8 Flash TTS</span>
+          <span class="shrink-0">1280×720 • Gemini 3.8 Flash TTS</span>
         </div>
       </div>
     </section>
 
     <!-- Model Roles -->
-    <section class="border-t border-zinc-900 py-16 md:py-20" id="features">
-      <div class="max-w-6xl mx-auto px-5">
-        <div class="max-w-2xl mb-10">
+    <section class="border-t border-zinc-900 py-12 sm:py-16 md:py-20" id="features">
+      <div class="max-w-6xl mx-auto px-4 sm:px-5">
+        <div class="max-w-2xl mb-7 sm:mb-10">
           <h2 class="text-2xl sm:text-3xl font-semibold tracking-tight text-zinc-100" data-i18n="models_title">Right model for each task</h2>
-          <p class="mt-2.5 text-sm sm:text-base text-zinc-400" data-i18n="models_desc">High-volume chat replies stay cheap and instant; editorial posts and longreads run on Gemini Helium with configurable thinking level.</p>
+          <p class="mt-2 text-sm sm:text-base text-zinc-400" data-i18n="models_desc">High-volume chat replies stay cheap and instant; editorial posts and longreads run on Gemini Helium with configurable thinking level.</p>
         </div>
 
-        <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <div class="panel rounded-xl p-5">
             <div class="text-xs text-zinc-500 uppercase tracking-wider font-medium" data-i18n="m1_label">Chat &amp; comments</div>
             <div class="mt-2 font-mono text-sm font-semibold text-zinc-100">gemini-3.5-flash-lite</div>
@@ -138,14 +138,14 @@
     </section>
 
     <!-- Core Capabilities -->
-    <section class="border-t border-zinc-900 py-16 md:py-20">
-      <div class="max-w-6xl mx-auto px-5">
-        <div class="max-w-2xl mb-10">
+    <section class="border-t border-zinc-900 py-12 sm:py-16 md:py-20">
+      <div class="max-w-6xl mx-auto px-4 sm:px-5">
+        <div class="max-w-2xl mb-7 sm:mb-10">
           <h2 class="text-2xl sm:text-3xl font-semibold tracking-tight text-zinc-100" data-i18n="cap_title">Built for daily publishing</h2>
-          <p class="mt-2.5 text-sm sm:text-base text-zinc-400" data-i18n="cap_desc">Practical tools for running a technical Telegram channel without template spam.</p>
+          <p class="mt-2 text-sm sm:text-base text-zinc-400" data-i18n="cap_desc">Practical tools for running a technical Telegram channel without template spam.</p>
         </div>
 
-        <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
           <div class="panel rounded-xl p-6">
             <h3 class="text-base font-semibold text-zinc-100" data-i18n="c1_title">Links &amp; video analysis</h3>
             <p class="mt-2 text-sm text-zinc-400 leading-relaxed" data-i18n="c1_desc">Reads articles, PDFs, YouTube videos, and X/Twitter posts with embedded video natively via Gemini.</p>
@@ -175,26 +175,26 @@
     </section>
 
     <!-- Admin Mini App Showcase -->
-    <section class="border-t border-zinc-900 py-16 md:py-20" id="admin">
-      <div class="max-w-6xl mx-auto px-5">
-        <div class="max-w-2xl mb-8">
+    <section class="border-t border-zinc-900 py-12 sm:py-16 md:py-20" id="admin">
+      <div class="max-w-6xl mx-auto px-4 sm:px-5">
+        <div class="max-w-2xl mb-6 sm:mb-8">
           <h2 class="text-2xl sm:text-3xl font-semibold tracking-tight text-zinc-100" data-i18n="admin_title">Scoped Mini App admin panel</h2>
-          <p class="mt-2.5 text-sm sm:text-base text-zinc-400" data-i18n="admin_desc">Only visible to OWNER_USER_IDS. Switch chat and post models, tune thinking level, inspect token usage, and publish drafts right inside Telegram.</p>
+          <p class="mt-2 text-sm sm:text-base text-zinc-400" data-i18n="admin_desc">Only visible to OWNER_USER_IDS. Switch chat and post models, tune thinking level, inspect token usage, and publish drafts right inside Telegram.</p>
         </div>
-        <div class="panel rounded-2xl overflow-hidden">
+        <div class="panel rounded-xl sm:rounded-2xl overflow-hidden">
           <img id="admin-preview-img" src="./admin_panel_en.jpg" alt="Dump Assistant Bot Admin Panel" class="w-full h-auto block"/>
         </div>
       </div>
     </section>
 
     <!-- Commands -->
-    <section class="border-t border-zinc-900 py-16 md:py-20" id="commands">
-      <div class="max-w-6xl mx-auto px-5 grid md:grid-cols-12 gap-10">
+    <section class="border-t border-zinc-900 py-12 sm:py-16 md:py-20" id="commands">
+      <div class="max-w-6xl mx-auto px-4 sm:px-5 grid md:grid-cols-12 gap-6 md:gap-10">
         <div class="md:col-span-4">
           <h2 class="text-2xl sm:text-3xl font-semibold tracking-tight text-zinc-100" data-i18n="commands_title">Commands</h2>
-          <p class="mt-2.5 text-sm text-zinc-400 leading-relaxed" data-i18n="commands_desc">Direct control in Telegram DM for owners; guests only see onboarding and optional admin relay.</p>
+          <p class="mt-2 text-sm text-zinc-400 leading-relaxed" data-i18n="commands_desc">Direct control in Telegram DM for owners; guests only see onboarding and optional admin relay.</p>
         </div>
-        <div class="md:col-span-8 grid sm:grid-cols-2 gap-3">
+        <div class="md:col-span-8 grid sm:grid-cols-2 gap-2.5 sm:gap-3">
           <div class="panel rounded-lg px-4 py-3 flex items-center justify-between gap-3"><code class="text-xs font-semibold text-zinc-100">/start</code><span class="text-xs text-zinc-400 text-right" data-i18n="commands_start_desc">Onboarding / Owner panel</span></div>
           <div class="panel rounded-lg px-4 py-3 flex items-center justify-between gap-3"><code class="text-xs font-semibold text-zinc-100">/post</code><span class="text-xs text-zinc-400 text-right" data-i18n="commands_post_desc">Publish markdown post</span></div>
           <div class="panel rounded-lg px-4 py-3 flex items-center justify-between gap-3"><code class="text-xs font-semibold text-zinc-100">/postlink</code><span class="text-xs text-zinc-400 text-right" data-i18n="commands_postlink_desc">URL / video analysis + preview</span></div>
@@ -212,26 +212,26 @@
     </section>
 
     <!-- Setup -->
-    <section class="border-t border-zinc-900 py-16 md:py-20" id="setup">
-      <div class="max-w-6xl mx-auto px-5 grid md:grid-cols-12 gap-10 items-start">
+    <section class="border-t border-zinc-900 py-12 sm:py-16 md:py-20" id="setup">
+      <div class="max-w-6xl mx-auto px-4 sm:px-5 grid md:grid-cols-12 gap-6 md:gap-10 items-start">
         <div class="md:col-span-5">
           <h2 class="text-2xl sm:text-3xl font-semibold tracking-tight text-zinc-100" data-i18n="setup_title">Quick start</h2>
-          <p class="mt-2.5 text-sm text-zinc-400 leading-relaxed" data-i18n="setup_desc">Requires Node.js 22+ and a Gemini API key (or OpenAI-compatible / Ollama endpoint). Runs cleanly on a VPS, Docker, or a home TV box under Termux and pm2.</p>
-          <a href="https://github.com/ALEVOLDON/Dump-Assistant-Bot#readme" target="_blank" rel="noopener noreferrer" class="mt-6 inline-flex items-center px-4 py-2 rounded-lg border border-zinc-800 bg-zinc-900/60 text-sm text-zinc-200 hover:border-zinc-700 hover:text-white transition-colors" data-i18n="hero_docs">
+          <p class="mt-2 text-sm text-zinc-400 leading-relaxed" data-i18n="setup_desc">Requires Node.js 22+ and a Gemini API key (or OpenAI-compatible / Ollama endpoint). Runs cleanly on a VPS, Docker, or a home TV box under Termux and pm2.</p>
+          <a href="https://github.com/ALEVOLDON/Dump-Assistant-Bot#readme" target="_blank" rel="noopener noreferrer" class="mt-5 min-h-[42px] inline-flex items-center px-4 py-2 rounded-lg border border-zinc-800 bg-zinc-900/60 text-sm text-zinc-200 hover:border-zinc-700 hover:text-white transition-colors" data-i18n="hero_docs">
             Read documentation
           </a>
         </div>
-        <div class="md:col-span-7 space-y-3">
-          <div class="panel rounded-xl p-5">
+        <div class="md:col-span-7 space-y-3 min-w-0">
+          <div class="panel rounded-xl p-4 sm:p-5 overflow-hidden">
             <div class="text-xs text-zinc-500 mb-2" data-i18n="setup_step1">1. Install &amp; configure</div>
-            <pre class="text-xs sm:text-sm text-zinc-200 overflow-x-auto leading-relaxed"><code>git clone https://github.com/ALEVOLDON/Dump-Assistant-Bot.git
+            <pre class="text-[12px] sm:text-sm text-zinc-200 overflow-x-auto leading-relaxed"><code>git clone https://github.com/ALEVOLDON/Dump-Assistant-Bot.git
 cd Dump-Assistant-Bot
 npm install &amp;&amp; cp .env.example .env
 npm start</code></pre>
           </div>
-          <div class="panel rounded-xl p-5">
+          <div class="panel rounded-xl p-4 sm:p-5 overflow-hidden">
             <div class="text-xs text-zinc-500 mb-2" data-i18n="setup_step2">2. Minimal .env</div>
-            <pre class="text-xs sm:text-sm text-zinc-200 overflow-x-auto leading-relaxed"><code>TELEGRAM_BOT_TOKEN=your_token
+            <pre class="text-[12px] sm:text-sm text-zinc-200 overflow-x-auto leading-relaxed"><code>TELEGRAM_BOT_TOKEN=your_token
 BOT_USERNAME=your_bot_username
 ALLOWED_CHAT_IDS=-1001234567890
 OWNER_USER_IDS=123456789
@@ -247,30 +247,30 @@ GEMINI_POST_THINKING_LEVEL=medium</code></pre>
     </section>
 
     <!-- FAQ -->
-    <section class="border-t border-zinc-900 py-16 md:py-20">
-      <div class="max-w-3xl mx-auto px-5">
-        <h2 class="text-2xl font-semibold tracking-tight text-zinc-100 mb-6" data-i18n="faq_title">FAQ</h2>
+    <section class="border-t border-zinc-900 py-12 sm:py-16 md:py-20">
+      <div class="max-w-3xl mx-auto px-4 sm:px-5">
+        <h2 class="text-2xl font-semibold tracking-tight text-zinc-100 mb-5 sm:mb-6" data-i18n="faq_title">FAQ</h2>
         <div class="space-y-3">
           <details class="panel rounded-xl group">
-            <summary class="px-5 py-4 cursor-pointer list-none flex justify-between items-center text-sm font-medium text-zinc-100">
+            <summary class="min-h-[48px] px-4 sm:px-5 py-3.5 cursor-pointer list-none flex justify-between items-center gap-3 text-sm font-medium text-zinc-100">
               <span data-i18n="faq_q1">Can I switch between Gemini, OpenAI, and Ollama?</span>
-              <span class="text-zinc-500 group-open:rotate-45 transition-transform">+</span>
+              <span class="text-zinc-500 shrink-0 group-open:rotate-45 transition-transform">+</span>
             </summary>
-            <div class="px-5 pb-4 text-sm text-zinc-400 leading-relaxed" data-i18n="faq_a1">Yes. Set LLM_PROVIDER to gemini, openai, or ollama in .env, or switch directly from the Mini App admin panel.</div>
+            <div class="px-4 sm:px-5 pb-4 text-sm text-zinc-400 leading-relaxed" data-i18n="faq_a1">Yes. Set LLM_PROVIDER to gemini, openai, or ollama in .env, or switch directly from the Mini App admin panel.</div>
           </details>
           <details class="panel rounded-xl group">
-            <summary class="px-5 py-4 cursor-pointer list-none flex justify-between items-center text-sm font-medium text-zinc-100">
+            <summary class="min-h-[48px] px-4 sm:px-5 py-3.5 cursor-pointer list-none flex justify-between items-center gap-3 text-sm font-medium text-zinc-100">
               <span data-i18n="faq_q2">How is the admin panel hidden from regular users?</span>
-              <span class="text-zinc-500 group-open:rotate-45 transition-transform">+</span>
+              <span class="text-zinc-500 shrink-0 group-open:rotate-45 transition-transform">+</span>
             </summary>
-            <div class="px-5 pb-4 text-sm text-zinc-400 leading-relaxed" data-i18n="faq_a2">On startup the bot resets the default menu button for all guests and attaches the WebApp button exclusively to IDs in OWNER_USER_IDS. Every API request verifies Telegram initData HMAC using timingSafeEqual.</div>
+            <div class="px-4 sm:px-5 pb-4 text-sm text-zinc-400 leading-relaxed" data-i18n="faq_a2">On startup the bot resets the default menu button for all guests and attaches the WebApp button exclusively to IDs in OWNER_USER_IDS. Every API request verifies Telegram initData HMAC using timingSafeEqual.</div>
           </details>
           <details class="panel rounded-xl group">
-            <summary class="px-5 py-4 cursor-pointer list-none flex justify-between items-center text-sm font-medium text-zinc-100">
+            <summary class="min-h-[48px] px-4 sm:px-5 py-3.5 cursor-pointer list-none flex justify-between items-center gap-3 text-sm font-medium text-zinc-100">
               <span data-i18n="faq_q3">How does it protect against SSRF when fetching links?</span>
-              <span class="text-zinc-500 group-open:rotate-45 transition-transform">+</span>
+              <span class="text-zinc-500 shrink-0 group-open:rotate-45 transition-transform">+</span>
             </summary>
-            <div class="px-5 pb-4 text-sm text-zinc-400 leading-relaxed" data-i18n="faq_a3">The URL fetcher blocks private IPv4/IPv6 ranges (including mapped addresses), caps redirect hops, guards against DNS rebinding, and enforces decompression limits.</div>
+            <div class="px-4 sm:px-5 pb-4 text-sm text-zinc-400 leading-relaxed" data-i18n="faq_a3">The URL fetcher blocks private IPv4/IPv6 ranges (including mapped addresses), caps redirect hops, guards against DNS rebinding, and enforces decompression limits.</div>
           </details>
         </div>
       </div>
@@ -279,8 +279,8 @@ GEMINI_POST_THINKING_LEVEL=medium</code></pre>
   </main>
 
   <!-- Footer -->
-  <footer class="border-t border-zinc-900 py-10">
-    <div class="max-w-6xl mx-auto px-5 flex flex-col sm:flex-row justify-between items-center gap-4 text-xs text-zinc-500">
+  <footer class="border-t border-zinc-900 py-8 sm:py-10" style="padding-bottom: calc(2rem + env(safe-area-inset-bottom));">
+    <div class="max-w-6xl mx-auto px-4 sm:px-5 flex flex-col sm:flex-row justify-between items-center gap-3 text-xs text-zinc-500">
       <span>© 2026 Dump Assistant Bot • Open Source</span>
       <div class="flex items-center gap-6">
         <a href="https://github.com/ALEVOLDON/Dump-Assistant-Bot" target="_blank" rel="noopener noreferrer" class="hover:text-zinc-200 transition-colors">GitHub</a>
