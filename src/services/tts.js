@@ -57,7 +57,7 @@ function pcmToWavBuffer(pcmBuffer, sampleRate = 24000, channels = 1, bitsPerSamp
 /**
  * Кодирует raw PCM (s16le, mono) в MP3 через локальный ffmpeg.
  */
-function encodePcmToMp3(pcmBuffer, sampleRate = 24000) {
+function encodePcmToMp3(pcmBuffer, sampleRate = 24000, timeoutMs = 60000) {
   return new Promise((resolve, reject) => {
     const ff = spawn("ffmpeg", [
       "-hide_banner",
@@ -74,11 +74,16 @@ function encodePcmToMp3(pcmBuffer, sampleRate = 24000) {
 
     const chunks = [];
     const errChunks = [];
+    const timer = setTimeout(() => {
+      ff.kill("SIGKILL");
+      reject(new Error(`ffmpeg timeout after ${timeoutMs}ms`));
+    }, timeoutMs);
 
     ff.stdout.on("data", (chunk) => chunks.push(chunk));
     ff.stderr.on("data", (chunk) => errChunks.push(chunk));
-    ff.on("error", reject);
+    ff.on("error", (err) => { clearTimeout(timer); reject(err); });
     ff.on("close", (code) => {
+      clearTimeout(timer);
       if (code !== 0) {
         const stderrText = Buffer.concat(errChunks).toString("utf8").trim();
         reject(new Error(`ffmpeg exited with code ${code}: ${stderrText}`));
@@ -92,7 +97,7 @@ function encodePcmToMp3(pcmBuffer, sampleRate = 24000) {
   });
 }
 
-function encodeWavToMp3(wavBuffer) {
+function encodeWavToMp3(wavBuffer, timeoutMs = 60000) {
   return new Promise((resolve, reject) => {
     const ff = spawn("ffmpeg", [
       "-hide_banner",
@@ -106,11 +111,16 @@ function encodeWavToMp3(wavBuffer) {
 
     const chunks = [];
     const errChunks = [];
+    const timer = setTimeout(() => {
+      ff.kill("SIGKILL");
+      reject(new Error(`ffmpeg timeout after ${timeoutMs}ms`));
+    }, timeoutMs);
 
     ff.stdout.on("data", (chunk) => chunks.push(chunk));
     ff.stderr.on("data", (chunk) => errChunks.push(chunk));
-    ff.on("error", reject);
+    ff.on("error", (err) => { clearTimeout(timer); reject(err); });
     ff.on("close", (code) => {
+      clearTimeout(timer);
       if (code !== 0) {
         const stderrText = Buffer.concat(errChunks).toString("utf8").trim();
         reject(new Error(`ffmpeg exited with code ${code}: ${stderrText}`));
@@ -159,7 +169,7 @@ async function synthesizeSpeechWithGemini({ text, config, voice, styleInstructio
     throw new Error("GEMINI_API_KEY не задан — генерация аудио через Gemini TTS недоступна.");
   }
 
-  const model = config?.geminiTtsModel || "gemini-2.5-flash-preview-tts";
+  const model = config?.geminiTtsModel || "gemini-3.8-flash-tts";
   const voiceName = voice || config?.geminiTtsVoice || "Orus";
   const baseUrl = (config?.geminiBaseUrl || "https://generativelanguage.googleapis.com/v1beta").replace(/\/$/, "");
   const endpoint = `${baseUrl}/models/${model}:generateContent`;

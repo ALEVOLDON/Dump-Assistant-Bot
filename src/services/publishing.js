@@ -11,7 +11,7 @@ const { storeUsage } = require("./reply");
 const { createTelegraphArticle } = require("./telegraph");
 const { generateCoverImage } = require("./imageGenerator");
 const { generatePostAudio } = require("./tts");
-const { enqueuePost, formatScheduledTime, removeQueuedPost, restoreCustomMedia } = require("./queue");
+const { enqueuePost, formatScheduledTime, getQueuedPost, removeQueuedPost, restoreCustomMedia } = require("./queue");
 const { isOwner } = require("../utils/access");
 
 const FORMAT_SYSTEM_PROMPT = `Ты — редактор Telegram-канала. Твоя задача — аккуратно оформить черновик автора для публикации, строго сохраняя его текст, структуру и живую интонацию.
@@ -318,13 +318,15 @@ async function generateArticleWithLlm(config, articleText, state = null, extraIn
 }
 
 function buildMediaHtmlTag(mediaType, directUrl, fileName) {
+  const safeHref = /^https?:\/\//i.test(String(directUrl || "")) ? escapeHtml(directUrl) : "";
+  if (!safeHref) return "";
   if (mediaType === "photo") {
-    return `<img src="${directUrl}" />`;
+    return `<img src="${safeHref}" />`;
   }
   if (mediaType === "video" || mediaType === "animation") {
-    return `<video src="${directUrl}" />`;
+    return `<video src="${safeHref}" />`;
   }
-  return `<a href="${directUrl}">📎 ${fileName}</a>`;
+  return `<a href="${safeHref}">📎 ${escapeHtml(fileName || "file")}</a>`;
 }
 
 async function sendMediaSeparately(bot, channelChatId, mediaType, mediaFileId) {
@@ -1358,7 +1360,8 @@ async function consumePendingDraftNote(ctx, bot, config, msg) {
     return true;
   }
 
-  const authorBlock = `> 💬 **От автора:** ${noteText}`;
+  const safeNote = escapeHtml(noteText);
+  const authorBlock = `> 💬 **От автора:** ${safeNote}`;
   // Insert author note before source link / signature if present
   const footerIdx = draft.postText.search(/\n+(?:🔗\s*\[|📢\s*@)/);
   if (footerIdx !== -1) {
@@ -1546,7 +1549,6 @@ function registerPublishingCallbacks(bot, { config, state }) {
     }
 
     if (action === "pub") {
-      pendingArticleDrafts.delete(draftId);
       await ctx.answerCallbackQuery({ text: "Публикую статью..." });
       const onStatusUpdate = async (text) => {
         try {
@@ -1563,13 +1565,17 @@ function registerPublishingCallbacks(bot, { config, state }) {
           state,
           onStatusUpdate
         );
+        pendingArticleDrafts.delete(draftId);
         await ctx.editMessageText(successMsg, {
           parse_mode: "HTML",
           reply_markup: replyMarkup
         });
       } catch (err) {
         logger.error(`[Article] Draft publish failed: ${err.message}`);
-        await ctx.editMessageText(`❌ Ошибка публикации статьи: ${err.message}`).catch(() => {});
+        await ctx.editMessageText(`❌ Ошибка публикации статьи: ${escapeHtml(err.message)}`, {
+          parse_mode: "HTML",
+          reply_markup: buildArticleDraftKeyboard(draftId)
+        }).catch(() => {});
       }
     }
   });
@@ -1624,15 +1630,16 @@ function registerPublishingCallbacks(bot, { config, state }) {
     }
 
     if (action === "pub") {
-      const removed = removeQueuedPost(config.queuePath, itemId, { keepMedia: true });
-      if (!removed) {
+      const target = getQueuedPost(config.queuePath, itemId);
+      if (!target) {
         await ctx.answerCallbackQuery({ text: "Пост уже удалён или опубликован", show_alert: true });
         return;
       }
       await ctx.answerCallbackQuery({ text: "Публикую..." });
       try {
-        const customMedia = restoreCustomMedia(removed, { cleanup: true });
-        const { postLink } = await publishToChannel(bot, config, removed.postText, null, customMedia, removed.sourceUrl);
+        const customMedia = restoreCustomMedia(target, { cleanup: false });
+        const { postLink } = await publishToChannel(bot, config, target.postText, null, customMedia, target.sourceUrl);
+        removeQueuedPost(config.queuePath, itemId);
         await ctx.reply(`✅ Пост из очереди опубликован досрочно!\nСсылка: ${postLink}`);
       } catch (err) {
         logger.error(`[Queue] Early publish failed: ${err.message}`);

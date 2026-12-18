@@ -20,9 +20,14 @@ function writeQueue(queuePath, items) {
   if (!fs.existsSync(dir)) {
     fs.mkdirSync(dir, { recursive: true });
   }
-  const tmpPath = `${queuePath}.tmp`;
+  const tmpPath = `${queuePath}.${process.pid}.${Date.now()}.tmp`;
   fs.writeFileSync(tmpPath, JSON.stringify(items, null, 2), "utf8");
-  fs.renameSync(tmpPath, queuePath);
+  try {
+    fs.renameSync(tmpPath, queuePath);
+  } catch (err) {
+    try { fs.unlinkSync(tmpPath); } catch {}
+    throw err;
+  }
 }
 
 function parseSlotTime(slotStr) {
@@ -187,6 +192,11 @@ function listQueue(queuePath) {
   return readQueue(queuePath).sort((a, b) => Date.parse(a.scheduledAt) - Date.parse(b.scheduledAt));
 }
 
+function getQueuedPost(queuePath, id) {
+  const items = readQueue(queuePath);
+  return items.find((item) => item.id === id) || null;
+}
+
 function removeQueuedPost(queuePath, id, { keepMedia = false } = {}) {
   const items = readQueue(queuePath);
   const target = items.find((item) => item.id === id);
@@ -245,14 +255,14 @@ async function processDueQueueItems({ bot, config, queuePath, publishToChannel, 
   const remaining = [...items];
 
   for (const item of due) {
-    const idx = remaining.findIndex((x) => x.id === item.id);
-    if (idx === -1) continue;
+    // Re-read before acting so concurrent deletions or early publishes are respected
+    if (!readQueue(effectiveQueuePath).some((x) => x.id === item.id)) continue;
 
     try {
       const { postLink } = await publishQueuedItem(item, { bot, config, publishToChannel });
       cleanupItemMedia(item);
-      remaining.splice(idx, 1);
-      writeQueue(effectiveQueuePath, remaining);
+      const latest = readQueue(effectiveQueuePath).filter((x) => x.id !== item.id);
+      writeQueue(effectiveQueuePath, latest);
       published++;
       logger.info(`[Queue] Published queued post ${item.id}: ${postLink}`);
 
@@ -267,23 +277,27 @@ async function processDueQueueItems({ bot, config, queuePath, publishToChannel, 
       const attempts = (item.attempts || 0) + 1;
       logger.error(`[Queue] Failed to publish ${item.id} (attempt ${attempts}): ${err.message}`);
 
+      const latest = readQueue(effectiveQueuePath);
+      const latestIdx = latest.findIndex((x) => x.id === item.id);
       if (attempts >= 3) {
         cleanupItemMedia(item);
-        remaining.splice(idx, 1);
-        writeQueue(effectiveQueuePath, remaining);
+        if (latestIdx !== -1) {
+          latest.splice(latestIdx, 1);
+          writeQueue(effectiveQueuePath, latest);
+        }
         if (item.ownerChatId && bot?.api?.sendMessage) {
           await bot.api.sendMessage(
             item.ownerChatId,
             `❌ Не удалось опубликовать пост из очереди после 3 попыток (${item.id}):\n${err.message}`
           ).catch(() => {});
         }
-      } else {
-        remaining[idx] = {
-          ...item,
+      } else if (latestIdx !== -1) {
+        latest[latestIdx] = {
+          ...latest[latestIdx],
           attempts,
           scheduledAt: new Date(now.getTime() + 10 * 60 * 1000).toISOString()
         };
-        writeQueue(effectiveQueuePath, remaining);
+        writeQueue(effectiveQueuePath, latest);
       }
     }
   }
@@ -329,8 +343,10 @@ module.exports = {
   formatScheduledTime: formatSlotForUser,
   enqueuePost,
   listQueue,
+  getQueuedPost,
   removeFromQueue,
   removeQueuedPost,
+  cleanupItemMedia,
   restoreCustomMedia,
   clearQueue,
   publishQueuedItem,

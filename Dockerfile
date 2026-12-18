@@ -19,7 +19,7 @@ COPY prompts ./prompts
 # Copy the built website from stage 1
 COPY --from=website-builder /build/website/dist ./website/dist
 
-RUN mkdir -p data && chown -R node:node /app
+RUN mkdir -p data && chown -R node:node /app/data
 
 ENV NODE_ENV=production
 EXPOSE 3001

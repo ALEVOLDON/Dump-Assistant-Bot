@@ -411,6 +411,8 @@ describe("Publishing Commands and LLM Formatting", () => {
       assert.equal(mockState.usage.totalTokens, 1700);
     } finally {
       globalThis.fetch = originalFetch;
+      const { flushStateWrite } = require("../src/core/state");
+      flushStateWrite();
       const fs = require("fs");
       if (fs.existsSync("test/temp-state.json")) {
         fs.unlinkSync("test/temp-state.json");

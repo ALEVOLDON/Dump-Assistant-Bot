@@ -1,0 +1,13 @@
+.env
+.env.*
+!.env.example
+.git
+data
+node_modules
+website/node_modules
+website/dist
+scratch
+test
+*.log
+*.bak
+*.bat

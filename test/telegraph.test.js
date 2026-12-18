@@ -52,8 +52,10 @@ describe("Telegraph Service & Node Converter", () => {
 
   it("creates Telegraph page using API with mocked fetch", async () => {
     const originalFetch = globalThis.fetch;
+    const os = require("os");
+    const path = require("path");
     const mockState = { telegraph_access_token: "test_token_123" };
-    const mockConfig = { channelUsername: "@testchannel", statePath: "data/state.json" };
+    const mockConfig = { channelUsername: "@testchannel", statePath: path.join(os.tmpdir(), "dump-telegraph-test-state.json") };
 
     globalThis.fetch = mock.fn(async (url, options) => {
       if (url.includes("/createPage")) {

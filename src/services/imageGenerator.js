@@ -69,7 +69,7 @@ function buildCoverPrompt(rawPrompt, title = "", theme = "cyber") {
  */
 async function generateCoverWithGemini({ prompt, title, theme = "cyber", timeoutMs = 25000, apiKey, baseUrl, model }) {
   const finalPrompt = buildCoverPrompt(prompt, title, theme);
-  const targetModel = model || "gemini-2.5-flash-image";
+  const targetModel = model || "gemini-nano-banana-3";
   const apiBase = (baseUrl || "https://generativelanguage.googleapis.com/v1beta").replace(/\/$/, "");
   const endpoint = `${apiBase}/models/${targetModel}:generateContent`;
 

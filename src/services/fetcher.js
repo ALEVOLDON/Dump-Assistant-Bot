@@ -835,7 +835,11 @@ async function downloadSafeBinary(urlString, timeoutMs = FETCH_TIMEOUT_MS, maxBy
         }, (response) => {
           if (response.statusCode >= 300 && response.statusCode < 400 && response.headers.location) {
             response.resume();
-            resolve({ redirect: new URL(response.headers.location, currentUrl).toString() });
+            try {
+              resolve({ redirect: new URL(response.headers.location, currentUrl).toString() });
+            } catch (urlErr) {
+              request.destroy(new Error(`Invalid redirect URL: ${urlErr.message}`));
+            }
             return;
           }
 

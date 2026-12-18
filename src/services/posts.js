@@ -23,9 +23,12 @@ class PostCache {
   }
 
   _save() {
+    const tmpPath = `${this.filePath}.${process.pid}.${Date.now()}.tmp`;
     try {
-      fs.writeFileSync(this.filePath, JSON.stringify(this.cache));
+      fs.writeFileSync(tmpPath, JSON.stringify(this.cache));
+      fs.renameSync(tmpPath, this.filePath);
     } catch (e) {
+      try { fs.unlinkSync(tmpPath); } catch {}
       console.error("[PostCache] Save error:", e.message);
     }
   }

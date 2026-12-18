@@ -86,8 +86,10 @@ function createApiRouter({ config, state, posts, bot }) {
         }
       }
 
+      const MODEL_NAME_RE = /^[a-zA-Z0-9._:-]{1,100}$/;
+
       if (activeLlmModel !== undefined) {
-        if (typeof activeLlmModel !== "string" || !activeLlmModel.trim()) {
+        if (typeof activeLlmModel !== "string" || !MODEL_NAME_RE.test(activeLlmModel.trim())) {
           return res.status(400).json({ error: "Invalid activeLlmModel" });
         }
         const trimmedModel = activeLlmModel.trim();
@@ -103,7 +105,7 @@ function createApiRouter({ config, state, posts, bot }) {
       }
 
       if (geminiPostModel !== undefined) {
-        if (typeof geminiPostModel !== "string" || !geminiPostModel.trim()) {
+        if (typeof geminiPostModel !== "string" || !MODEL_NAME_RE.test(geminiPostModel.trim())) {
           return res.status(400).json({ error: "Invalid geminiPostModel" });
         }
         const trimmedPostModel = geminiPostModel.trim();
@@ -113,9 +115,10 @@ function createApiRouter({ config, state, posts, bot }) {
 
       if (geminiPostThinkingLevel !== undefined) {
         const allowedLevels = new Set(["", "minimal", "low", "medium", "high", "xhigh"]);
-        const normalizedLevel = typeof geminiPostThinkingLevel === "string"
-          ? geminiPostThinkingLevel.trim().toLowerCase()
-          : "";
+        if (typeof geminiPostThinkingLevel !== "string") {
+          return res.status(400).json({ error: "Invalid geminiPostThinkingLevel" });
+        }
+        const normalizedLevel = geminiPostThinkingLevel.trim().toLowerCase();
         if (!allowedLevels.has(normalizedLevel)) {
           return res.status(400).json({ error: "Invalid geminiPostThinkingLevel" });
         }
@@ -125,18 +128,20 @@ function createApiRouter({ config, state, posts, bot }) {
 
       if (maxReplyChars !== undefined) {
         const num = Number(maxReplyChars);
-        if (Number.isInteger(num) && num > 0) {
-          state.maxReplyChars = num;
-          config.maxReplyChars = num;
+        if (!Number.isInteger(num) || num < 20 || num > 4096) {
+          return res.status(400).json({ error: "maxReplyChars must be an integer between 20 and 4096" });
         }
+        state.maxReplyChars = num;
+        config.maxReplyChars = num;
       }
 
       if (threadCooldownMs !== undefined) {
         const num = Number(threadCooldownMs);
-        if (Number.isInteger(num) && num >= 0) {
-          state.threadCooldownMs = num;
-          config.threadCooldownMs = num;
+        if (!Number.isInteger(num) || num < 0 || num > 3600000) {
+          return res.status(400).json({ error: "threadCooldownMs must be an integer between 0 and 3600000" });
         }
+        state.threadCooldownMs = num;
+        config.threadCooldownMs = num;
       }
 
       // Сохраняем обновленное состояние в файл
@@ -174,7 +179,7 @@ function createApiRouter({ config, state, posts, bot }) {
       res.json({ reformatted });
     } catch (err) {
       logger.error("[API] Reformat error:", err);
-      res.status(500).json({ error: err.message });
+      res.status(500).json({ error: "Failed to reformat post" });
     }
   });
 
@@ -197,7 +202,7 @@ function createApiRouter({ config, state, posts, bot }) {
       res.json({ generated });
     } catch (err) {
       logger.error("[API] Post generation error:", err);
-      res.status(500).json({ error: err.message });
+      res.status(500).json({ error: "Failed to generate post from URL" });
     }
   });
 
@@ -223,7 +228,7 @@ function createApiRouter({ config, state, posts, bot }) {
       });
     } catch (err) {
       logger.error("[API] Publish error:", err);
-      res.status(500).json({ error: err.message });
+      res.status(500).json({ error: "Failed to publish post" });
     }
   });
 

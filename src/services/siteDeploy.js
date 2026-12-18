@@ -10,7 +10,7 @@ async function deployWebsiteFile(config, absoluteFilePath) {
   const repoPath = path.resolve(config.websiteRepoPath);
   const relativePath = path.relative(repoPath, path.resolve(absoluteFilePath)).replace(/\\/g, "/");
 
-  if (!relativePath || relativePath.startsWith("..")) {
+  if (!relativePath || path.isAbsolute(relativePath) || relativePath === ".." || relativePath.startsWith("../")) {
     throw new Error("Media file is outside WEBSITE_REPO_PATH");
   }
 
@@ -35,7 +35,7 @@ async function deployWebsiteFile(config, absoluteFilePath) {
     return { pushed: false };
   }
 
-  await execFileAsync("git", ["commit", "-m", "media: add telegram post asset"], {
+  await execFileAsync("git", ["commit", "--only", "-m", "media: add telegram post asset", "--", relativePath], {
     cwd: repoPath,
     timeout: GIT_TIMEOUT_MS
   });

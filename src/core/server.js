@@ -6,11 +6,25 @@ const createApiRouter = require("../routes/api");
 
 function startServer({ config, state, posts, bot }) {
   const app = express();
+  app.disable("x-powered-by");
+
+  app.use((req, res, next) => {
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    next();
+  });
 
   if (process.env.NODE_ENV !== "production") {
-    app.use(cors());
+    app.use(cors({
+      origin: (origin, cb) => {
+        if (!origin) return cb(null, true);
+        if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin) || origin === "https://web.telegram.org") {
+          return cb(null, true);
+        }
+        return cb(null, false);
+      }
+    }));
   }
-  app.use(express.json());
+  app.use(express.json({ limit: "256kb" }));
 
   // Логирование всех запросов для отладки
   app.use((req, res, next) => {
@@ -35,6 +49,11 @@ function startServer({ config, state, posts, bot }) {
   // Настройка API маршрутов
   const apiRouter = createApiRouter({ config, state, posts, bot });
   app.use("/api", apiRouter);
+
+  // 404 JSON для неизвестных API-маршрутов
+  app.use("/api", (req, res) => {
+    res.status(404).json({ error: "Not found" });
+  });
 
   // Возвращаем index.html (лендинг) на все остальные неопознанные GET-запросы
   app.use((req, res, next) => {

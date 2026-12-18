@@ -94,10 +94,7 @@ async function createGeminiDecision(config, payload) {
   const data = await response.json();
   const candidate = data.candidates?.[0];
   const responseParts = candidate?.content?.parts || [];
-  const answerPart =
-    responseParts.find((p) => !p.thought && typeof p.text === "string" && p.text.trim().length > 0) ||
-    responseParts.find((p) => typeof p.text === "string" && p.text.trim().length > 0) ||
-    responseParts[0];
+  const answerPart = responseParts.find((p) => !p.thought && typeof p.text === "string" && p.text.trim().length > 0);
   const rawText = typeof answerPart?.text === "string" ? answerPart.text : "";
   const content = rawText.trim() ? rawText : "{}";
   const usage = data.usageMetadata || {};
@@ -118,12 +115,17 @@ async function createGeminiDecision(config, payload) {
     usage: {
       promptTokens: usage.promptTokenCount || 0,
       completionTokens: usage.candidatesTokenCount || 0,
+      thoughtsTokens: usage.thoughtsTokenCount || 0,
       totalTokens: usage.totalTokenCount || 0
     }
   };
 }
 
 async function createOpenAiDecision(config, payload) {
+  if (!config.openAiApiKey) {
+    throw new Error("OpenAI API key is missing! Check OPENAI_API_KEY in .env");
+  }
+  const activeModel = payload.modelOverride || config.openAiModel;
   const url = `${config.openAiBaseUrl}/chat/completions`;
 
   const systemContent = [
@@ -152,8 +154,8 @@ async function createOpenAiDecision(config, payload) {
         Authorization: `Bearer ${config.openAiApiKey}`
       },
       body: JSON.stringify({
-        model: config.openAiModel,
-        temperature: 0.4,
+        model: activeModel,
+        temperature: typeof payload.temperature === "number" ? payload.temperature : 0.4,
         response_format: { type: "json_object" },
         messages: [
           { role: "system", content: systemContent },
@@ -219,7 +221,7 @@ async function createOllamaDecision(config, payload) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: config.ollamaModel,
+        model: payload.modelOverride || config.ollamaModel,
         messages: [
           { role: "system", content: systemContent },
           { role: "user", content: payload.userPrompt }
@@ -227,7 +229,7 @@ async function createOllamaDecision(config, payload) {
         stream: false,
         format: "json",
         options: {
-          temperature: 0.4,
+          temperature: typeof payload.temperature === "number" ? payload.temperature : 0.4,
           num_ctx: config.ollamaNumCtx,
           num_predict: config.ollamaNumPredict
         }

@@ -127,7 +127,7 @@ Run the [start.bat](start.bat) file in the root directory. It automatically open
    The bot will automatically scope the menu button to owners on startup.
 
 > [!TIP]
-> To access the admin panel directly via a regular web browser without Telegram authentication, add the following to your `.env`:
+> To access the admin panel directly via a regular web browser without Telegram authentication (only when `NODE_ENV !== "production"` — blocked in Docker/production builds), add the following to your `.env`:
 > ```env
 > BYPASS_INIT_DATA_AUTH=true
 > ```

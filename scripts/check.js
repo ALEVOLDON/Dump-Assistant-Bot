@@ -1,6 +1,6 @@
 const fs = require("fs");
 const path = require("path");
-const { execSync } = require("child_process");
+const { execFileSync } = require("child_process");
 
 function getJsFiles(dir) {
   let results = [];
@@ -23,7 +23,7 @@ try {
   const files = getJsFiles(srcDir);
   console.log(`Checking syntax of ${files.length} files in src/...`);
   for (const file of files) {
-    execSync(`node --check "${file}"`, { stdio: "inherit" });
+    execFileSync(process.execPath, ["--check", file], { stdio: "inherit" });
   }
   console.log("✓ All syntax checks passed!");
 } catch (err) {

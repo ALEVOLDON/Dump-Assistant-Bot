@@ -19,38 +19,48 @@ function ensureDir(filePath) {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
 }
 
-function readState(filePath) {
+function readState(filePath, defaults = {}) {
   ensureDir(filePath);
+  const baseDefault = {
+    ...structuredClone(DEFAULT_STATE),
+    ...(defaults && typeof defaults === "object" ? defaults : {})
+  };
 
   if (!fs.existsSync(filePath)) {
-    fs.writeFileSync(filePath, JSON.stringify(DEFAULT_STATE, null, 2));
-    return structuredClone(DEFAULT_STATE);
+    fs.writeFileSync(filePath, JSON.stringify(baseDefault, null, 2));
+    return baseDefault;
   }
 
   try {
     const parsed = JSON.parse(fs.readFileSync(filePath, "utf8"));
+    const safeParsed = parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+    const isPlainObj = (v) => Boolean(v && typeof v === "object" && !Array.isArray(v));
     return {
-      ...structuredClone(DEFAULT_STATE),
-      ...parsed,
+      ...baseDefault,
+      ...safeParsed,
       usage: {
         ...structuredClone(DEFAULT_STATE).usage,
-        ...(parsed.usage || {})
+        ...(isPlainObj(safeParsed.usage) ? safeParsed.usage : {})
       },
-      threads: parsed.threads || {},
-      history: parsed.history || {},
-      relayTargets: parsed.relayTargets || {}
+      threads: isPlainObj(safeParsed.threads) ? safeParsed.threads : {},
+      history: isPlainObj(safeParsed.history) ? safeParsed.history : {},
+      relayTargets: isPlainObj(safeParsed.relayTargets) ? safeParsed.relayTargets : {}
     };
   } catch (error) {
-    fs.writeFileSync(filePath, JSON.stringify(DEFAULT_STATE, null, 2));
-    return structuredClone(DEFAULT_STATE);
+    console.error(`[State] Corrupted state file ${filePath} (${error.message}). Backing up and resetting.`);
+    try {
+      fs.copyFileSync(filePath, `${filePath}.corrupt.${Date.now()}`);
+    } catch {}
+    fs.writeFileSync(filePath, JSON.stringify(baseDefault, null, 2));
+    return baseDefault;
   }
 }
 
 function writeState(filePath, state) {
   ensureDir(filePath);
   const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
-  fs.writeFileSync(tmpPath, JSON.stringify(state, null, 2));
   try {
+    fs.writeFileSync(tmpPath, JSON.stringify(state, null, 2));
     fs.renameSync(tmpPath, filePath);
   } catch (err) {
     try {
@@ -69,13 +79,21 @@ function scheduleStateWrite(filePath, state, delayMs = 500) {
   pendingState = state;
   if (writeTimer) clearTimeout(writeTimer);
   writeTimer = setTimeout(() => {
+    const targetPath = pendingPath;
+    const targetState = pendingState;
     writeTimer = null;
+    pendingPath = null;
+    pendingState = null;
+    if (!targetPath || !targetState) return;
     try {
-      writeState(pendingPath, pendingState);
+      writeState(targetPath, targetState);
     } catch (err) {
       console.error("[State] Failed to write state:", err.message);
     }
   }, delayMs);
+  if (typeof writeTimer.unref === "function") {
+    writeTimer.unref();
+  }
 }
 
 function flushStateWrite() {
@@ -83,8 +101,12 @@ function flushStateWrite() {
     clearTimeout(writeTimer);
     writeTimer = null;
   }
-  if (pendingPath && pendingState) {
-    writeState(pendingPath, pendingState);
+  const targetPath = pendingPath;
+  const targetState = pendingState;
+  pendingPath = null;
+  pendingState = null;
+  if (targetPath && targetState) {
+    writeState(targetPath, targetState);
   }
 }
 

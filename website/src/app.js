@@ -336,6 +336,9 @@ function applyAppTranslations() {
   }
   renderPostModelDropdown(getActivePostModelValue() || 'gemini-helium');
   initUserInfo();
+  if (!getTg()?.initDataUnsafe?.user && lastChannelLabel) {
+    elUserStatus.textContent = `${t('channel_connected')}${lastChannelLabel}`;
+  }
 }
 
 async function apiRequest(path, options = {}) {
@@ -441,6 +444,8 @@ function initUserInfo() {
 }
 
 // ── Load status ───────────────────────────────────────────────────
+let lastChannelLabel = '';
+
 async function loadStatus() {
   try {
     const data = await apiRequest('/status');
@@ -487,9 +492,10 @@ async function loadStatus() {
     const channelSuffix = data.hasChannel
       ? `${t('channel_connected')}${String(data.channelChatId).slice(-4)}`
       : t('channel_not_connected');
+    lastChannelLabel = data.hasChannel ? String(data.channelChatId).slice(-4) : '';
 
-    const currentStatus = elUserStatus.textContent;
-    if (!currentStatus.startsWith('@') && !currentStatus.startsWith('ID:')) {
+    const tgUser = getTg()?.initDataUnsafe?.user;
+    if (!tgUser) {
       elUserStatus.textContent = channelSuffix;
     }
   } catch (err) {
@@ -500,6 +506,10 @@ async function loadStatus() {
 // ── Save settings ─────────────────────────────────────────────────
 async function saveSettings() {
   const modelVal = getActiveModelValue();
+  if (!modelVal) {
+    showToast(t('placeholder_custom_model'), 'error');
+    return;
+  }
   const payload = {
     autoReplyEnabled: elToggleAutoReply.checked,
     llmProvider:      elSelectProvider.value,
@@ -525,6 +535,8 @@ async function saveSettings() {
       showToast(t('toast_settings_saved'), 'success');
       providerModels[elSelectProvider.value] = modelVal;
     }
+  } catch {
+    // Error toast is already displayed by apiRequest
   } finally {
     setLoading(elBtnSaveSettings, false, t('btn_save_settings'), 'check');
   }
@@ -548,6 +560,8 @@ async function generatePostFromLink() {
       renderPreview(res.generated);
       loadStatus();
     }
+  } catch {
+    // Error toast is already displayed by apiRequest
   } finally {
     setLoading(elBtnGenerateLink, false, t('btn_generate_link'), 'arrow-right');
   }
@@ -571,6 +585,8 @@ async function reformatPost() {
       renderPreview(res.reformatted);
       loadStatus();
     }
+  } catch {
+    // Error toast is already displayed by apiRequest
   } finally {
     setLoading(elBtnReformat, false, t('btn_reformat'), 'align-left');
   }
@@ -594,6 +610,8 @@ async function publishPost() {
         elPreviewContainer.style.display = 'none';
         if (tg?.openTelegramLink && res.postLink) tg.openTelegramLink(res.postLink);
       }
+    } catch {
+      // Error toast is already displayed by apiRequest
     } finally {
       setLoading(elBtnPublish, false, t('btn_publish'), 'send');
     }
@@ -620,9 +638,15 @@ function markdownToHtml(md) {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
 
-  html = html.replace(/^###\s+(.+)$/gm, '<strong>$1</strong>');
-  html = html.replace(/^##\s+(.+)$/gm, '<strong>$1</strong>');
-  html = html.replace(/^#\s+(.+)$/gm, '<strong>$1</strong>');
+  // Protect inline code spans first so underscores/asterisks inside code are never mangled
+  const codes = [];
+  html = html.replace(/`([^`]+)`/g, (_, code) => {
+    const placeholder = `\u0000CODE${codes.length}\u0000`;
+    codes.push(`<code style="background:rgba(0,0,0,0.3);border-radius:4px;padding:1px 5px;font-size:12.5px;">${code}</code>`);
+    return placeholder;
+  });
+
+  // Protect links with underscore-free placeholders
   const links = [];
   html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (match, text, url) => {
     const trimmedUrl = url.trim();
@@ -635,16 +659,20 @@ function markdownToHtml(md) {
           .replace(/</g, '&lt;')
           .replace(/>/g, '&gt;')
       : '#';
-    const placeholder = `\u0000LINK_${links.length}\u0000`;
+    const placeholder = `\u0000LINK${links.length}\u0000`;
     links.push(`<a href="${safeHref}" target="_blank" rel="noopener noreferrer" style="color:#7dd3fc;text-decoration:underline;">${text}</a>`);
     return placeholder;
   });
+
+  html = html.replace(/^###\s+(.+)$/gm, '<strong>$1</strong>');
+  html = html.replace(/^##\s+(.+)$/gm, '<strong>$1</strong>');
+  html = html.replace(/^#\s+(.+)$/gm, '<strong>$1</strong>');
   html = html.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
   html = html.replace(/__([^_]+)__/g, '<b>$1</b>');
   html = html.replace(/\*([^*]+)\*/g, '<i>$1</i>');
-  html = html.replace(/_([^_]+)_/g, '<i>$1</i>');
-  html = html.replace(/`([^`]+)`/g, '<code style="background:rgba(0,0,0,0.3);border-radius:4px;padding:1px 5px;font-size:12.5px;">$1</code>');
-  html = html.replace(/\u0000LINK_(\d+)\u0000/g, (_, idx) => links[Number(idx)] || '');
+  html = html.replace(/(^|\s)_([^_\n]+)_(\s|$|[.,!?;:])/g, '$1<i>$2</i>$3');
+  html = html.replace(/\u0000LINK(\d+)\u0000/g, (_, idx) => links[Number(idx)] || '');
+  html = html.replace(/\u0000CODE(\d+)\u0000/g, (_, idx) => codes[Number(idx)] || '');
   html = html.replace(/^[*-]\s+(.+)$/gm, '• $1');
 
   return html;

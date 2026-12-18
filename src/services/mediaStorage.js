@@ -16,9 +16,16 @@ function isMediaStorageConfigured(config) {
   return Boolean(config.mediaStorageDir && config.mediaPublicBaseUrl);
 }
 
+const ALLOWED_EXTENSIONS = new Set([
+  ".jpg", ".jpeg", ".png", ".webp", ".gif",
+  ".mp4", ".webm", ".mov", ".m4v",
+  ".mp3", ".ogg", ".wav", ".m4a",
+  ".pdf", ".txt", ".md"
+]);
+
 function sanitizeExtension(fileName, mediaType) {
   const fromName = path.extname(fileName || "").toLowerCase();
-  if (/^\.[a-z0-9]{1,8}$/.test(fromName)) {
+  if (ALLOWED_EXTENSIONS.has(fromName)) {
     return fromName;
   }
   return EXTENSION_BY_MEDIA_TYPE[mediaType] || ".bin";
@@ -43,9 +50,15 @@ function buildPublicMediaUrl(config, storedRelativePath) {
 async function downloadTelegramFile(bot, config, mediaFileId) {
   const file = await bot.api.getFile(mediaFileId);
   const downloadUrl = `https://api.telegram.org/file/bot${config.telegramBotToken}/${file.file_path}`;
-  const downloadResponse = await fetch(downloadUrl);
+  let downloadResponse;
+  try {
+    downloadResponse = await fetch(downloadUrl, { signal: AbortSignal.timeout(30000) });
+  } catch (err) {
+    const safeMsg = String(err.message || err).replaceAll(config.telegramBotToken, "[REDACTED]");
+    throw new Error(`Failed to download file from Telegram: ${safeMsg}`);
+  }
   if (!downloadResponse.ok) {
-    throw new Error(`Failed to download file from Telegram: ${downloadResponse.statusText}`);
+    throw new Error(`Failed to download file from Telegram: ${downloadResponse.status} ${downloadResponse.statusText}`);
   }
   const arrayBuffer = await downloadResponse.arrayBuffer();
   return Buffer.from(arrayBuffer);

@@ -42,11 +42,19 @@ if (process.env.SOCKS_PROXY) {
 }
 
 const bot = new Bot(config.telegramBotToken, botOptions);
-const state = readState(config.statePath);
+const state = readState(config.statePath, { autoReplyEnabled: config.autoReplyEnabled });
 
-// Восстановление динамических настроек из состояния в конфиг
+// Восстановление динамических настроек из состояния в конфиг (с проверкой наличия ключа)
 if (state.llmProvider) {
-  config.llmProvider = state.llmProvider;
+  const hasKey =
+    (state.llmProvider === "gemini" && Boolean(config.geminiApiKey)) ||
+    (state.llmProvider === "openai" && Boolean(config.openAiApiKey)) ||
+    state.llmProvider === "ollama";
+  if (hasKey) {
+    config.llmProvider = state.llmProvider;
+  } else {
+    logger.warn(`[Config] Ignoring saved llmProvider "${state.llmProvider}" because its API key is missing; keeping "${config.llmProvider}".`);
+  }
 }
 
 if (config.llmProvider === "gemini") {

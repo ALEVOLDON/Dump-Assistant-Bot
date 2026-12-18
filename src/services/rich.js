@@ -82,17 +82,15 @@ function decodeHtmlEntities(str) {
 }
 
 function convertMathTags(html) {
-  // Replace block math $$ ... $$
+  // Keep HTML entities escaped inside <tg-math*> so formulas with <, >, & remain valid Telegram HTML
   html = html.replace(/\$\$(.*?)\$\$/gs, (match, formula) => {
-    return `<tg-math-block>${decodeHtmlEntities(formula.trim())}</tg-math-block>`;
+    return `<tg-math-block>${formula.trim()}</tg-math-block>`;
   });
-  // Replace block math \[ ... \]
   html = html.replace(/\\\[(.*?)\\\]/gs, (match, formula) => {
-    return `<tg-math-block>${decodeHtmlEntities(formula.trim())}</tg-math-block>`;
+    return `<tg-math-block>${formula.trim()}</tg-math-block>`;
   });
-  // Replace inline math \( ... \)
   html = html.replace(/\\\((.*?)\\\)/gs, (match, formula) => {
-    return `<tg-math>${decodeHtmlEntities(formula.trim())}</tg-math>`;
+    return `<tg-math>${formula.trim()}</tg-math>`;
   });
   return html;
 }
