@@ -1,46 +1,37 @@
 # Dump Assistant Bot
 
-[English version](README.md) | [Русская версия](README.ru.md)
+[English](README.md) · [Русская версия](README.ru.md) · [Website](https://alevoldon.github.io/Dump-Assistant-Bot/)
 
-![Node.js](https://img.shields.io/badge/Node.js-22+-green?logo=node.js)
-![Telegram](https://img.shields.io/badge/Telegram-Bot-blue?logo=telegram)
-![Gemini](https://img.shields.io/badge/Gemini-Recommended-blueviolet)
-![OpenAI](https://img.shields.io/badge/OpenAI-Compatible-purple?logo=openai)
-![Ollama](https://img.shields.io/badge/Ollama-Optional-orange)
+![Version](https://img.shields.io/badge/v0.9.0-18181b?style=flat-square)
+![Node.js](https://img.shields.io/badge/Node.js-22+-18181b?style=flat-square&logo=node.js&logoColor=white)
+![Telegram](https://img.shields.io/badge/Telegram-Bot-18181b?style=flat-square&logo=telegram&logoColor=white)
+![Gemini](https://img.shields.io/badge/Gemini-Helium%20%2F%20Flash%20Lite-18181b?style=flat-square)
 
-A smart AI assistant for Telegram channels and discussion groups. The bot reads channel posts, tracks thread context, analyzes links, answers subscriber questions, and can automatically leave the first comment under new posts.
+Open-source Telegram assistant for channels and discussion groups. It caches channel posts, replies in thread context, summarizes links and videos (YouTube, X/Twitter), publishes Telegraph longreads and Gemini TTS audio versions, and ships with a scoped Mini App admin panel.
 
-By default, the project is configured to use the Gemini cloud model. OpenAI and local Ollama models remain supported alternatives.
+Configured for Google Gemini by default (`gemini-3.5-flash-lite` for fast chat replies, `gemini-helium` with configurable `thinkingLevel` for posts and articles). OpenAI-compatible APIs and local Ollama remain supported alternatives.
 
-## Video Presentation
+## Video Overview
 
-[![Watch Dump Assistant Bot Video Presentation](assets/presentation_poster.jpg)](https://alevoldon.github.io/Dump-Assistant-Bot/#demo)
+[![Watch Dump Assistant Bot Video Overview](assets/presentation_poster.jpg)](https://alevoldon.github.io/Dump-Assistant-Bot/#demo)
 
-> 🎬 **Full 80-second overview** (English Gemini TTS voiceover + Russian subtitles): [Watch on the website](https://alevoldon.github.io/Dump-Assistant-Bot/#demo) · [Download MP4 (4.1 MB)](https://github.com/ALEVOLDON/Dump-Assistant-Bot/releases/download/v0.8.0/presentation.mp4)
+> **65-second overview** (Gemini 3.8 Flash TTS voiceover + RU/EN subtitles under the player): [Watch on the website](https://alevoldon.github.io/Dump-Assistant-Bot/#demo)
 
 ## Features
 
-- **👁 Interactive Preview & Scheduled Queue (`/queue`):** Link posts and `/article` longreads open in an interactive DM preview with **Publish / Queue / Rewrite / Add author note / Cancel** buttons before touching the live channel. Queued posts publish automatically in configured timezone slots (`QUEUE_SLOTS`, `QUEUE_TIMEZONE`).
-- **📄 One-Click Habr / VC.ru Export:** Every published Telegraph article includes an inline **Export for Habr / VC.ru** button generating clean Markdown with standard blockquotes and a native channel CTA footer.
-- **🎬 Native YouTube & X/Twitter Video Analysis:** Analyzes YouTube videos natively via Gemini (`fileData`) and X/Twitter video/image media, quoted tweets, and link cards (`inlineData`), with interactive YouTube player and thumbnail fallback.
-- **🎙 Audio Post Versions (`/postaudio` & `/tts`):** Gemini 3.8 Flash TTS integration (`gemini-3.8-flash-tts`) that rewrites posts into natural spoken podcast scripts, synthesizes lifelike Russian speech, encodes to MP3 via `ffmpeg` (with WAV fallback), and attaches a silent audio player right under the channel post.
-- **Telegraph Longreads & Articles (`/article`):** Automatically format and publish longform articles and drafts to Telegraph with native **Instant View**, LLM output validation + auto-retry, thinking-part filtering, and DM preview confirmation.
-- **🎨 Brand AI Cover Generation (Nano Banana 3 & FLUX):** If no cover image is attached, AI drafts a visual prompt and generates a widescreen 16:9 illustration in the DUMP brand visual style (Cyber, Solar, Emerald, Void palettes) via **Google Gemini Nano Banana 3** (`gemini-nano-banana-3`) with cascade fallback to Pollinations FLUX. Strictly filters out text and typography artifacts.
-- **🏷 Smart Hashtags:** Automatically extracts and appends 3–6 relevant hashtags for navigation.
-- **Expandable Blockquotes (`<blockquote expandable>`):** Formats extensive parameters, quotes, and technical details into Telegram expandable quotes (`**>` / `> [!expandable]`).
-- **Native Formatting (Telegram Bot API 10.2+):** The bot supports sending Rich Messages (native tables, lists, LaTeX formulas) by converting Markdown to HTML using the `marked` library. It includes full support for native math rendering (`tg-math` and `tg-math-block`) and an automatic safety fallback to standard text messages for older Telegram clients.
-- **Ephemeral Replies in Groups:** The bot can reply to comments in group discussions with private (ephemeral) messages visible only to the specific user who asked. This prevents chat clutter in public comment threads.
-- **Cloud-first LLM:** Gemini API is the recommended mode, requiring no local model installation.
-- **OpenAI-compatible Mode:** Switch easily to OpenAI API or any compatible endpoint.
-- **Local Mode:** Ollama is preserved as an optional/legacy option for hosting on your own hardware.
-- **Post Context Caching:** Caches new channel posts to answer questions with full context of the original publication.
-- **Link Reading:** If a post or query contains a URL, the bot downloads the page content and incorporates it into the LLM prompt.
-- **First Comment Mode:** Automatically leaves a brief comment under new channel posts.
-- **Post Publishing (via DM):** The owner can send `/post <Markdown text>` (with optional image) directly to the bot to publish beautiful Rich posts to the channel. Media files are saved to the Vercel site's `public/media` folder and served via a persistent URL. Posts longer than 3800 characters automatically route to Telegraph article mode.
-- **Publishing from Links:** Send any link to the bot's DM. It automatically downloads the page content, generates a structured post using AI, appends the source link, and publishes it. Alternatively, use `/postlink <url>`.
-- **Owner Commands:** `/article`, `/post`, `/postaudio`, `/tts`, `/postlink`, `/queue`, `/ephemeral`, `/status`, `/usage`, `/on`, `/off`, `/chatid`.
-- **Security Hardening:** Constant-time WebApp HMAC verification (`timingSafeEqual`), IPv4/IPv6 SSRF protection (including hex-encoded IPv4-mapped IPv6 and decompression limits), atomic `state.json` writes, Gemini API key sent via `x-goog-api-key` header, and async shell-free Git deploys.
-- **Anti-spam & Focus:** Only replies to direct mentions, questions, and helpful requests, ignoring noise.
+- **Separate models per task:** `gemini-3.5-flash-lite` handles high-volume discussion replies at temperature `0.4`; `gemini-helium` (`GEMINI_POST_MODEL`, `GEMINI_POST_THINKING_LEVEL=medium`) writes posts, link summaries, and longreads at temperature `0.7`.
+- **Links & video analysis:** Reads articles, PDFs, YouTube videos (`fileData`), and X/Twitter posts with embedded video/images and quoted tweets (`inlineData`). Includes automatic retry on empty media responses and a layout normalizer for collapsed JSON newlines.
+- **Anti-slop prompts:** Removes canned `TL;DR` headers, press-release clichés, and fabricated stats. Keeps Telegram captions concise with clear line breaks and clean Markdown.
+- **Interactive preview & scheduled queue (`/queue`):** Link posts and `/article` longreads open in DM preview with **Publish / Queue / Rewrite / Author note / Cancel**. Queued posts publish automatically on configured slots (`QUEUE_SLOTS`, `QUEUE_TIMEZONE`).
+- **Telegraph longreads (`/article`) & Habr/VC.ru export:** Formats drafts into Instant View articles with output validation, auto-retry, `thought`-part filtering, and one-click clean Markdown export.
+- **Audio post versions (`/postaudio` & `/tts`):** Gemini 3.8 Flash TTS (`gemini-3.8-flash-tts`) with native RIFF/WAVE → MP3 encoding via `ffmpeg` (WAV fallback) attached as a silent audio player under the channel post.
+- **AI cover generation:** 16:9 widescreen covers via **Gemini Nano Banana 3** (`gemini-nano-banana-3`) with Pollinations FLUX fallback, filtering out text artifacts.
+- **Rich formatting (Bot API 10.2+):** Markdown → HTML (`marked`) with tables, lists, expandable blockquotes (`<blockquote expandable>`), code blocks, and LaTeX math (`tg-math`), plus automatic fallback to standard messages.
+- **Context & anti-spam:** Caches channel posts and thread history, replies only to mentions, questions, and useful prompts, and supports private ephemeral replies in groups (`/ephemeral`).
+- **Scoped Mini App admin panel:** Monochrome Telegram WebApp hidden from guests and scoped to `OWNER_USER_IDS`. Manage chat model, post model, thinking level, limits, token usage, and drafts.
+- **Security:** `timingSafeEqual` WebApp HMAC verification, IPv4/IPv6 SSRF and DNS rebinding protection, decompression limits, atomic `state.json` writes, `x-goog-api-key` header auth, and shell-free async media deploys.
+- **Owner commands:** `/article`, `/post`, `/postaudio`, `/tts`, `/postlink`, `/queue`, `/ephemeral`, `/status`, `/usage`, `/on`, `/off`, `/chatid`.
+- **Flexible providers:** Works with Gemini, any OpenAI-compatible API (OpenAI, xAI, OpenRouter), or local Ollama.
 
 ## Quick Start
 
