@@ -1,3 +1,4 @@
+process.env.NODE_ENV = "test";
 const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("fs");
