@@ -20,6 +20,8 @@ function trimReply(config, text) {
 
 function isRecoverableLlmError(error) {
   const msg = String(error?.message || "");
+  const code = String(error?.code || "");
+  const name = String(error?.name || "");
   return (
     msg.includes("Ollama API error") ||
     msg.includes("Ollama timeout") ||
@@ -29,15 +31,27 @@ function isRecoverableLlmError(error) {
     msg.includes("OpenAI timeout") ||
     msg.includes("insufficient_quota") ||
     msg.includes("fetch failed") ||
-    msg.includes("ECONNREFUSED")
+    msg.includes("ECONNREFUSED") ||
+    msg.includes("ECONNRESET") ||
+    msg.includes("ETIMEDOUT") ||
+    msg.includes("ENOTFOUND") ||
+    code === "ECONNREFUSED" ||
+    code === "ECONNRESET" ||
+    code === "ETIMEDOUT" ||
+    code === "ENOTFOUND" ||
+    code === "UND_ERR_CONNECT_TIMEOUT" ||
+    name === "AbortError" ||
+    name === "TimeoutError"
   );
 }
 
 function storeUsage(state, usage) {
-  state.usage.requests += 1;
-  state.usage.promptTokens += usage.promptTokens;
-  state.usage.completionTokens += usage.completionTokens;
-  state.usage.totalTokens += usage.totalTokens;
+  if (!state || !usage) return;
+  const toNum = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+  state.usage.requests = toNum(state.usage.requests) + 1;
+  state.usage.promptTokens = toNum(state.usage.promptTokens) + toNum(usage.promptTokens);
+  state.usage.completionTokens = toNum(state.usage.completionTokens) + toNum(usage.completionTokens);
+  state.usage.totalTokens = toNum(state.usage.totalTokens) + toNum(usage.totalTokens);
 }
 
 function createReplyHandler({ config, state, posts, promptText, bot, rememberMessage, getRecentMessages }) {
@@ -101,7 +115,10 @@ function createReplyHandler({ config, state, posts, promptText, bot, rememberMes
       return;
     }
 
-    const receiverUserId = (state.ephemeralRepliesEnabled && message.chat.type !== "private") ? message.from?.id : null;
+    const isRealUser = message.from?.id && message.from.id !== 1087968824 && message.from.id !== 136817688;
+    const receiverUserId = (state.ephemeralRepliesEnabled && message.chat.type !== "private" && isRealUser)
+      ? message.from.id
+      : null;
     await sendRichMessageWithFallback(ctx, replyText, message.message_id, receiverUserId);
     logger.info(`Reply sent thread=${getThreadKey(message)} force=${forceReply} ephemeral=${Boolean(receiverUserId)}`);
 

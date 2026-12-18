@@ -2,7 +2,7 @@
 
 [English](README.md) · [Русская версия](README.ru.md) · [Website](https://alevoldon.github.io/Dump-Assistant-Bot/)
 
-![Version](https://img.shields.io/badge/v0.10.0-18181b?style=flat-square)
+![Version](https://img.shields.io/badge/v0.10.1-18181b?style=flat-square)
 ![Node.js](https://img.shields.io/badge/Node.js-22+-18181b?style=flat-square&logo=node.js&logoColor=white)
 ![Telegram](https://img.shields.io/badge/Telegram-Bot-18181b?style=flat-square&logo=telegram&logoColor=white)
 ![Gemini](https://img.shields.io/badge/Gemini-Helium%20%2F%20Flash%20Lite-18181b?style=flat-square)
@@ -103,7 +103,7 @@ The bot includes an Express web server hosting a Telegram Mini App admin panel f
 * **Quick Access on `/start`**: sending `/start` as an owner returns an inline "🛠 Панель управления" button to open the Mini App in one tap.
 
 #### One-Click Launch on Windows:
-Run the [start.bat](start.bat) file in the root directory. It automatically opens separate command prompts and runs:
+Run the [start.example.bat](start.example.bat) file in the root directory. It automatically opens separate command prompts and runs:
 1. The local bot server (`npm start` on port `3001` or as specified in `PORT`).
 2. An `ngrok` tunnel mapping your dev domain.
 
@@ -118,7 +118,7 @@ Run the [start.bat](start.bat) file in the root directory. It automatically open
    ```
 3. Open a tunnel for the bot's port (default: `3001`):
    ```bash
-   ngrok http --domain=your-domain.ngrok-free.app 3001
+   ngrok http --url=your-domain.ngrok-free.app 3001
    ```
 4. Set the resulting URL in `.env`:
    ```env

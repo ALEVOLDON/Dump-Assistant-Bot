@@ -8,13 +8,44 @@ const {
 const { writeState } = require("../core/state");
 const { logger } = require("../core/logger");
 
+const MODEL_NAME_RE = /^[a-zA-Z0-9._:-]{1,100}$/;
+const ALLOWED_THINKING_LEVELS = new Set(["", "minimal", "low", "medium", "high", "xhigh"]);
+const MAX_TEXT_LENGTH = 20000;
+const MAX_URL_LENGTH = 2048;
+
+function createRateLimiter({ windowMs, maxRequests }) {
+  const hits = new Map();
+  return (req, res, next) => {
+    const key = String(req.user?.id || req.ip || "anon");
+    const now = Date.now();
+    const entry = hits.get(key);
+    if (!entry || now >= entry.resetAt) {
+      hits.set(key, { count: 1, resetAt: now + windowMs });
+      if (hits.size > 500) {
+        for (const [k, v] of hits) {
+          if (now >= v.resetAt) hits.delete(k);
+        }
+      }
+      return next();
+    }
+    if (entry.count >= maxRequests) {
+      return res.status(429).json({ error: "Too many requests" });
+    }
+    entry.count += 1;
+    return next();
+  };
+}
+
 function createApiRouter({ config, state, posts, bot }) {
   const router = express.Router();
   const { createAuthMiddleware } = require("../middleware/auth");
   const authMiddleware = createAuthMiddleware({ config });
+  const generalLimiter = createRateLimiter({ windowMs: 60_000, maxRequests: 60 });
+  const heavyLimiter = createRateLimiter({ windowMs: 60_000, maxRequests: 12 });
 
   // Все роуты API требуют валидации Telegram WebApp initData
   router.use(authMiddleware);
+  router.use(generalLimiter);
 
   // Получить текущие настройки и статус бота
   router.get("/status", (req, res) => {
@@ -55,93 +86,111 @@ function createApiRouter({ config, state, posts, bot }) {
         threadCooldownMs 
       } = req.body || {};
 
-      if (autoReplyEnabled !== undefined) {
-        state.autoReplyEnabled = Boolean(autoReplyEnabled);
-      }
-
+      // Validate all fields before mutating state/config
+      const nextProvider = llmProvider !== undefined ? llmProvider : config.llmProvider;
       if (llmProvider !== undefined) {
         const validProviders = new Set(["gemini", "openai", "ollama"]);
         if (!validProviders.has(llmProvider)) {
           return res.status(400).json({ error: "Invalid LLM provider" });
         }
         if (llmProvider === "gemini" && !config.geminiApiKey) {
-          return res.status(400).json({ error: "Gemini API key is missing. Add GEMINI_API_KEY to your environment." });
+          return res.status(400).json({ error: "Gemini API key is missing" });
         }
         if (llmProvider === "openai" && !config.openAiApiKey) {
-          return res.status(400).json({ error: "OpenAI API key is missing. Add OPENAI_API_KEY to your environment." });
+          return res.status(400).json({ error: "OpenAI API key is missing" });
         }
-        state.llmProvider = llmProvider;
-        config.llmProvider = llmProvider;
+      }
 
-        // Если модель не передана явно, синхронизируем activeLlmModel с моделью выбранного провайдера
+      let nextModel;
+      if (activeLlmModel !== undefined) {
+        if (typeof activeLlmModel !== "string" || !MODEL_NAME_RE.test(activeLlmModel.trim())) {
+          return res.status(400).json({ error: "Invalid activeLlmModel" });
+        }
+        nextModel = activeLlmModel.trim();
+      }
+
+      let nextPostModel;
+      if (geminiPostModel !== undefined) {
+        if (typeof geminiPostModel !== "string" || !MODEL_NAME_RE.test(geminiPostModel.trim())) {
+          return res.status(400).json({ error: "Invalid geminiPostModel" });
+        }
+        nextPostModel = geminiPostModel.trim();
+      }
+
+      let nextThinkingLevel;
+      if (geminiPostThinkingLevel !== undefined) {
+        if (typeof geminiPostThinkingLevel !== "string") {
+          return res.status(400).json({ error: "Invalid geminiPostThinkingLevel" });
+        }
+        const normalizedLevel = geminiPostThinkingLevel.trim().toLowerCase();
+        if (!ALLOWED_THINKING_LEVELS.has(normalizedLevel)) {
+          return res.status(400).json({ error: "Invalid geminiPostThinkingLevel" });
+        }
+        nextThinkingLevel = normalizedLevel;
+      }
+
+      let nextMaxChars;
+      if (maxReplyChars !== undefined) {
+        const num = Number(maxReplyChars);
+        if (!Number.isInteger(num) || num < 20 || num > 4096) {
+          return res.status(400).json({ error: "maxReplyChars must be an integer between 20 and 4096" });
+        }
+        nextMaxChars = num;
+      }
+
+      let nextCooldownMs;
+      if (threadCooldownMs !== undefined) {
+        const num = Number(threadCooldownMs);
+        if (!Number.isInteger(num) || num < 0 || num > 3600000) {
+          return res.status(400).json({ error: "threadCooldownMs must be an integer between 0 and 3600000" });
+        }
+        nextCooldownMs = num;
+      }
+
+      // Apply validated updates atomically before persisting
+      if (autoReplyEnabled !== undefined) {
+        state.autoReplyEnabled = Boolean(autoReplyEnabled);
+      }
+      if (llmProvider !== undefined) {
+        state.llmProvider = nextProvider;
+        config.llmProvider = nextProvider;
         if (activeLlmModel === undefined) {
           const defaultForProvider =
-            llmProvider === "gemini"
+            nextProvider === "gemini"
               ? config.geminiModel
-              : llmProvider === "openai"
+              : nextProvider === "openai"
                 ? config.openAiModel
                 : config.ollamaModel;
           state.activeLlmModel = defaultForProvider;
           config.activeLlmModel = defaultForProvider;
         }
       }
-
-      const MODEL_NAME_RE = /^[a-zA-Z0-9._:-]{1,100}$/;
-
-      if (activeLlmModel !== undefined) {
-        if (typeof activeLlmModel !== "string" || !MODEL_NAME_RE.test(activeLlmModel.trim())) {
-          return res.status(400).json({ error: "Invalid activeLlmModel" });
-        }
-        const trimmedModel = activeLlmModel.trim();
-        state.activeLlmModel = trimmedModel;
-        config.activeLlmModel = trimmedModel;
+      if (nextModel !== undefined) {
+        state.activeLlmModel = nextModel;
+        config.activeLlmModel = nextModel;
         if (config.llmProvider === "gemini") {
-          config.geminiModel = trimmedModel;
+          config.geminiModel = nextModel;
         } else if (config.llmProvider === "openai") {
-          config.openAiModel = trimmedModel;
+          config.openAiModel = nextModel;
         } else if (config.llmProvider === "ollama") {
-          config.ollamaModel = trimmedModel;
+          config.ollamaModel = nextModel;
         }
       }
-
-      if (geminiPostModel !== undefined) {
-        if (typeof geminiPostModel !== "string" || !MODEL_NAME_RE.test(geminiPostModel.trim())) {
-          return res.status(400).json({ error: "Invalid geminiPostModel" });
-        }
-        const trimmedPostModel = geminiPostModel.trim();
-        state.geminiPostModel = trimmedPostModel;
-        config.geminiPostModel = trimmedPostModel;
+      if (nextPostModel !== undefined) {
+        state.geminiPostModel = nextPostModel;
+        config.geminiPostModel = nextPostModel;
       }
-
-      if (geminiPostThinkingLevel !== undefined) {
-        const allowedLevels = new Set(["", "minimal", "low", "medium", "high", "xhigh"]);
-        if (typeof geminiPostThinkingLevel !== "string") {
-          return res.status(400).json({ error: "Invalid geminiPostThinkingLevel" });
-        }
-        const normalizedLevel = geminiPostThinkingLevel.trim().toLowerCase();
-        if (!allowedLevels.has(normalizedLevel)) {
-          return res.status(400).json({ error: "Invalid geminiPostThinkingLevel" });
-        }
-        state.geminiPostThinkingLevel = normalizedLevel;
-        config.geminiPostThinkingLevel = normalizedLevel;
+      if (nextThinkingLevel !== undefined) {
+        state.geminiPostThinkingLevel = nextThinkingLevel;
+        config.geminiPostThinkingLevel = nextThinkingLevel;
       }
-
-      if (maxReplyChars !== undefined) {
-        const num = Number(maxReplyChars);
-        if (!Number.isInteger(num) || num < 20 || num > 4096) {
-          return res.status(400).json({ error: "maxReplyChars must be an integer between 20 and 4096" });
-        }
-        state.maxReplyChars = num;
-        config.maxReplyChars = num;
+      if (nextMaxChars !== undefined) {
+        state.maxReplyChars = nextMaxChars;
+        config.maxReplyChars = nextMaxChars;
       }
-
-      if (threadCooldownMs !== undefined) {
-        const num = Number(threadCooldownMs);
-        if (!Number.isInteger(num) || num < 0 || num > 3600000) {
-          return res.status(400).json({ error: "threadCooldownMs must be an integer between 0 and 3600000" });
-        }
-        state.threadCooldownMs = num;
-        config.threadCooldownMs = num;
+      if (nextCooldownMs !== undefined) {
+        state.threadCooldownMs = nextCooldownMs;
+        config.threadCooldownMs = nextCooldownMs;
       }
 
       // Сохраняем обновленное состояние в файл
@@ -167,10 +216,13 @@ function createApiRouter({ config, state, posts, bot }) {
   });
 
   // Автоформатирование черновика с помощью ИИ
-  router.post("/reformat-post", async (req, res) => {
+  router.post("/reformat-post", heavyLimiter, async (req, res) => {
     const { text } = req.body || {};
     if (typeof text !== "string" || !text.trim()) {
       return res.status(400).json({ error: "Text is empty" });
+    }
+    if (text.length > MAX_TEXT_LENGTH) {
+      return res.status(400).json({ error: `Text exceeds maximum length (${MAX_TEXT_LENGTH})` });
     }
 
     try {
@@ -184,10 +236,13 @@ function createApiRouter({ config, state, posts, bot }) {
   });
 
   // Генерация поста по ссылке с помощью ИИ
-  router.post("/generate-post", async (req, res) => {
+  router.post("/generate-post", heavyLimiter, async (req, res) => {
     const { url } = req.body || {};
     if (typeof url !== "string" || !url.trim()) {
       return res.status(400).json({ error: "URL is empty" });
+    }
+    if (url.length > MAX_URL_LENGTH) {
+      return res.status(400).json({ error: "URL is too long" });
     }
 
     try {
@@ -207,10 +262,13 @@ function createApiRouter({ config, state, posts, bot }) {
   });
 
   // Публикация поста в канал
-  router.post("/publish", async (req, res) => {
+  router.post("/publish", heavyLimiter, async (req, res) => {
     const { text } = req.body || {};
     if (typeof text !== "string" || !text.trim()) {
       return res.status(400).json({ error: "Text is empty" });
+    }
+    if (text.length > MAX_TEXT_LENGTH) {
+      return res.status(400).json({ error: `Text exceeds maximum length (${MAX_TEXT_LENGTH})` });
     }
 
     if (!config.channelChatId) {

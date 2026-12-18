@@ -22,9 +22,14 @@ function createAuthMiddleware({ config }) {
         return res.status(401).json({ error: "Unauthorized: Missing hash" });
       }
 
-      // Проверка срока действия данных (24 часа)
+      if (!config.telegramBotToken) {
+        return res.status(500).json({ error: "Server auth is not configured" });
+      }
+
+      // Проверка срока действия данных (24 часа и не в будущем)
       const authDate = Number(params.get("auth_date"));
-      if (Number.isNaN(authDate) || Date.now() / 1000 - authDate > 86400) {
+      const nowSec = Date.now() / 1000;
+      if (!Number.isFinite(authDate) || authDate <= 0 || nowSec - authDate > 86400 || authDate > nowSec + 300) {
         return res.status(401).json({ error: "Unauthorized: Outdated auth session" });
       }
 
@@ -56,7 +61,10 @@ function createAuthMiddleware({ config }) {
       }
 
       const user = JSON.parse(userJSON);
-      
+      if (!user || typeof user !== "object" || typeof user.id !== "number") {
+        return res.status(401).json({ error: "Unauthorized: Invalid user info" });
+      }
+
       // Проверяем, является ли пользователь владельцем (или есть ли в списке разрешенных)
       const isOwner = config.ownerUserIds.includes(user.id);
       if (!isOwner) {

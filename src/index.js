@@ -153,14 +153,16 @@ async function gracefulShutdown(exitCode = 0) {
   logger.info("🔄 Сохраняю состояние перед остановкой...");
   try {
     flushStateWrite();
-    writeState(config.statePath, state);
     logger.info("✅ Состояние сохранено");
   } catch (error) {
     logger.error(`❌ Ошибка сохранения состояния: ${error.message}`);
   }
 
   try {
-    await bot.stop();
+    await Promise.race([
+      bot.stop(),
+      new Promise((resolve) => setTimeout(resolve, 4000).unref())
+    ]);
   } catch (error) {
     logger.warn(`⚠️ Ошибка остановки бота: ${error.message}`);
   }
@@ -183,7 +185,6 @@ process.on("uncaughtException", (error) => {
 });
 process.on("unhandledRejection", (reason, promise) => {
   logger.error("❌ Unhandled Rejection at:", promise, "reason:", reason);
-  gracefulShutdown(1);
 });
 
 bot.start({

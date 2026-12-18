@@ -1,8 +1,14 @@
 const { isOwner, isChannelOwner, isAllowedChat } = require("./access");
 const { getThreadKey } = require("./message");
 
+const GROUP_ANONYMOUS_BOT_ID = 1087968824;
+const CHANNEL_BOT_ID = 136817688;
+
 function isDirectAddress(config, text) {
-  if (config.botUsername && text.toLowerCase().includes(`@${config.botUsername}`)) return true;
+  if (config.botUsername) {
+    const escaped = String(config.botUsername).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    if (new RegExp(`@${escaped}(?![a-z0-9_])`, "i").test(text)) return true;
+  }
   return /(?:^|\s)(админ\w*|модер\w*|бот)(?:\s|[,!?.]|$)/iu.test(text);
 }
 
@@ -21,7 +27,7 @@ function analyzeMessage(config, state, message, text) {
   if (!state.autoReplyEnabled) return { skip: true, reason: "auto_reply_disabled" };
 
   const fromId = message.from?.id;
-  if (message.from?.is_bot && fromId !== 1087968824 && fromId !== 136817688) {
+  if (message.from?.is_bot && fromId !== GROUP_ANONYMOUS_BOT_ID && fromId !== CHANNEL_BOT_ID) {
     return { skip: true, reason: "bot_message" };
   }
 
@@ -34,7 +40,7 @@ function analyzeMessage(config, state, message, text) {
     return { skip: true, reason: "hard_cooldown_dos_protection" };
   }
 
-  if (message.reply_to_message?.from?.username?.toLowerCase() === config.botUsername) {
+  if (config.botUsername && message.reply_to_message?.from?.username?.toLowerCase() === config.botUsername) {
     return { skip: false, forceReply: true };
   }
 

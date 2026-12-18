@@ -60,8 +60,14 @@ function decodeHtmlEntities(str) {
   if (!str || typeof str !== "string") return str;
   return str
     .replace(/&(?:amp|lt|gt|quot|apos|nbsp|ndash|mdash|laquo|raquo|#39);/gi, (m) => ENTITY_MAP[m.toLowerCase()] || m)
-    .replace(/&#(\d+);/g, (_, dec) => String.fromCharCode(Number(dec)))
-    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+    .replace(/&#(\d+);/g, (_, dec) => {
+      const cp = Number(dec);
+      return Number.isInteger(cp) && cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : "";
+    })
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => {
+      const cp = parseInt(hex, 16);
+      return Number.isInteger(cp) && cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : "";
+    });
 }
 
 /**
@@ -167,45 +173,58 @@ function htmlToTelegraphNodes(html) {
 /**
  * Получает или создает токен Telegraph аккаунта для бота.
  */
+let pendingTelegraphAccountPromise = null;
+
 async function getOrCreateTelegraphToken(config, state) {
   if (state?.telegraph_access_token) {
     return state.telegraph_access_token;
   }
-
-  const shortName = config?.channelUsername ? config.channelUsername.replace("@", "").slice(0, 32) : "DumpAssistant";
-  const authorName = config?.channelUsername || "Dump Assistant";
-  const authorUrl = config?.channelUsername ? `https://t.me/${config.channelUsername.replace("@", "")}` : "";
-
-  logger.info(`[Telegraph] Creating new Telegraph account: short_name=${shortName}`);
-  
-  const params = new URLSearchParams({
-    short_name: shortName,
-    author_name: authorName
-  });
-  if (authorUrl) {
-    params.append("author_url", authorUrl);
+  if (pendingTelegraphAccountPromise) {
+    return pendingTelegraphAccountPromise;
   }
 
-  const data = await fetchJsonWithTimeout(`${TELEGRAPH_API_BASE}/createAccount`, {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: params.toString()
-  });
+  pendingTelegraphAccountPromise = (async () => {
+    const shortName = config?.channelUsername ? config.channelUsername.replace("@", "").slice(0, 32) : "DumpAssistant";
+    const authorName = config?.channelUsername || "Dump Assistant";
+    const authorUrl = config?.channelUsername ? `https://t.me/${config.channelUsername.replace("@", "")}` : "";
 
-  if (!data.ok || !data.result?.access_token) {
-    throw new Error(`Failed to create Telegraph account: ${data.error || "unknown error"}`);
-  }
+    logger.info(`[Telegraph] Creating new Telegraph account: short_name=${shortName}`);
 
-  if (state) {
-    state.telegraph_access_token = data.result.access_token;
-    state.telegraph_auth_url = data.result.auth_url;
-    if (config?.statePath) {
-      scheduleStateWrite(config.statePath, state);
+    const params = new URLSearchParams({
+      short_name: shortName,
+      author_name: authorName
+    });
+    if (authorUrl) {
+      params.append("author_url", authorUrl);
     }
-  }
 
-  logger.info("[Telegraph] Account successfully created and token stored.");
-  return data.result.access_token;
+    const data = await fetchJsonWithTimeout(`${TELEGRAPH_API_BASE}/createAccount`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: params.toString()
+    });
+
+    if (!data.ok || !data.result?.access_token) {
+      throw new Error(`Failed to create Telegraph account: ${data.error || "unknown error"}`);
+    }
+
+    if (state) {
+      state.telegraph_access_token = data.result.access_token;
+      state.telegraph_auth_url = data.result.auth_url;
+      if (config?.statePath) {
+        scheduleStateWrite(config.statePath, state);
+      }
+    }
+
+    logger.info("[Telegraph] Account successfully created and token stored.");
+    return data.result.access_token;
+  })();
+
+  try {
+    return await pendingTelegraphAccountPromise;
+  } finally {
+    pendingTelegraphAccountPromise = null;
+  }
 }
 
 /**

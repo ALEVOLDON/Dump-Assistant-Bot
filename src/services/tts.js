@@ -17,8 +17,27 @@ const AUDIO_SCRIPT_SYSTEM_PROMPT = `Ты — опытный автор и вед
 - Длина скрипта: 350–750 символов (примерно 30–55 секунд речи).
 - Возвращай ТОЛЬКО готовый текст для озвучки в поле reply_text, без ремарок в скобках и без своих комментариев.`;
 
-const DEFAULT_TTS_STYLE_INSTRUCTION =
-  "Прочитай этот текст вслух на русском языке максимально естественно и живо, как автор IT-канала в коротком аудиоподкасте: спокойный уверенный темп, живые интонации и естественные паузы, без дикторского пафоса и роботизированности.";
+const DEFAULT_TTS_STYLE_INSTRUCTION = "";
+
+function parseWavDurationSec(wavBuffer) {
+  if (!Buffer.isBuffer(wavBuffer) || wavBuffer.length < 44) return undefined;
+  try {
+    if (wavBuffer.subarray(0, 4).toString("ascii") !== "RIFF" || wavBuffer.subarray(8, 12).toString("ascii") !== "WAVE") {
+      return undefined;
+    }
+    const byteRate = wavBuffer.readUInt32LE(28);
+    let offset = 12;
+    while (offset + 8 <= wavBuffer.length) {
+      const chunkId = wavBuffer.subarray(offset, offset + 4).toString("ascii");
+      const chunkSize = wavBuffer.readUInt32LE(offset + 4);
+      if (chunkId === "data" && byteRate > 0) {
+        return Math.max(1, Math.round(chunkSize / byteRate));
+      }
+      offset += 8 + chunkSize + (chunkSize % 2);
+    }
+  } catch {}
+  return undefined;
+}
 
 /**
  * Извлекает частоту дискретизации из MIME-типа Gemini PCM (например, "audio/L16;codec=pcm;rate=24000").
@@ -142,7 +161,9 @@ async function buildAudioScript(config, postText, state = null) {
     systemPrompt: AUDIO_SCRIPT_SYSTEM_PROMPT,
     userPrompt: `<post_to_narrate>\n${postText}\n</post_to_narrate>`,
     forceReply: true,
-    noSuffix: true
+    noSuffix: true,
+    modelOverride: config?.llmProvider === "gemini" ? config.geminiPostModel : undefined,
+    thinkingLevel: config?.llmProvider === "gemini" ? config.geminiPostThinkingLevel : undefined
   });
 
   if (state && response.usage) {
@@ -173,7 +194,8 @@ async function synthesizeSpeechWithGemini({ text, config, voice, styleInstructio
   const voiceName = voice || config?.geminiTtsVoice || "Orus";
   const baseUrl = (config?.geminiBaseUrl || "https://generativelanguage.googleapis.com/v1beta").replace(/\/$/, "");
   const endpoint = `${baseUrl}/models/${model}:generateContent`;
-  const prompt = `${styleInstruction || DEFAULT_TTS_STYLE_INSTRUCTION}\n\n${text}`;
+  const style = (styleInstruction !== undefined ? styleInstruction : DEFAULT_TTS_STYLE_INSTRUCTION).trim();
+  const prompt = style ? `${style}\n\n${text}` : text;
 
   logger.info(`[TTS] Synthesizing speech via Gemini (${model}, voice: ${voiceName}, ${text.length} chars)...`);
 
@@ -243,14 +265,15 @@ async function synthesizeSpeechWithGemini({ text, config, voice, styleInstructio
         rawBuffer.subarray(8, 12).toString("ascii") === "WAVE");
 
     if (isWav) {
+      const wavDurationSec = parseWavDurationSec(rawBuffer);
       try {
         const mp3Buffer = await encodeWavToMp3(rawBuffer);
-        logger.info(`[TTS] Encoded WAV -> MP3 (${(mp3Buffer.length / 1024).toFixed(1)} KB)`);
+        logger.info(`[TTS] Encoded WAV -> MP3 (${(mp3Buffer.length / 1024).toFixed(1)} KB${wavDurationSec ? `, ~${wavDurationSec}s` : ""})`);
         return {
           buffer: mp3Buffer,
           mimeType: "audio/mpeg",
           fileName: "post-audio.mp3",
-          durationSec: undefined,
+          durationSec: wavDurationSec,
           voice: voiceName
         };
       } catch (ffErr) {
@@ -259,7 +282,7 @@ async function synthesizeSpeechWithGemini({ text, config, voice, styleInstructio
           buffer: rawBuffer,
           mimeType: "audio/wav",
           fileName: "post-audio.wav",
-          durationSec: undefined,
+          durationSec: wavDurationSec,
           voice: voiceName
         };
       }

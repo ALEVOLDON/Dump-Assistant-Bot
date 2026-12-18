@@ -1,4 +1,32 @@
 import './style.css';
+import {
+  createIcons,
+  SlidersHorizontal,
+  Check,
+  Link,
+  ArrowRight,
+  FileText,
+  AlignLeft,
+  Eye,
+  Send,
+  Edit3
+} from 'lucide';
+
+const APP_ICONS = {
+  SlidersHorizontal,
+  Check,
+  Link,
+  ArrowRight,
+  FileText,
+  AlignLeft,
+  Eye,
+  Send,
+  Edit3
+};
+
+function renderIcons(root) {
+  createIcons({ icons: APP_ICONS, ...(root ? { root } : {}) });
+}
 
 // ── Telegram WebApp Init ──────────────────────────────────────────
 function getTg() {
@@ -414,11 +442,13 @@ function showToast(text, type = 'info') {
     elToast.classList.remove('show');
   }, 2800);
 
-  if (tg?.HapticFeedback) {
-    if (type === 'success') tg.HapticFeedback.notificationOccurred('success');
-    else if (type === 'error') tg.HapticFeedback.notificationOccurred('error');
-    else tg.HapticFeedback.impactOccurred('light');
-  }
+  try {
+    if (tg?.HapticFeedback) {
+      if (type === 'success') tg.HapticFeedback.notificationOccurred('success');
+      else if (type === 'error') tg.HapticFeedback.notificationOccurred('error');
+      else tg.HapticFeedback.impactOccurred('light');
+    }
+  } catch {}
 }
 
 // ── User info ─────────────────────────────────────────────────────
@@ -685,7 +715,11 @@ function switchTab(tab) {
   elSecComposer.className  = isDash ? 'section' : 'section active';
   elNavDashboard.className = isDash ? 'nav-btn active' : 'nav-btn';
   elNavComposer.className  = isDash ? 'nav-btn' : 'nav-btn active';
-  if (tg?.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
+  elNavDashboard.setAttribute('aria-selected', String(isDash));
+  elNavComposer.setAttribute('aria-selected', String(!isDash));
+  try {
+    if (tg?.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
+  } catch {}
 }
 
 // ── Helper: loading state ─────────────────────────────────────────
@@ -696,7 +730,7 @@ function setLoading(btn, isLoading, label, iconName) {
   } else {
     const iconHtml = iconName ? `<i data-lucide="${iconName}"></i> ` : '';
     btn.innerHTML = `${iconHtml}<span>${label}</span>`;
-    if (window.lucide) window.lucide.createIcons();
+    renderIcons(btn);
   }
 }
 
@@ -740,5 +774,6 @@ elBtnPreview.addEventListener('click', () => renderPreview(elTextareaPost.value)
 elBtnPublish.addEventListener('click', publishPost);
 
 // ── Init ──────────────────────────────────────────────────────────
+renderIcons();
 applyAppTranslations();
 loadStatus();

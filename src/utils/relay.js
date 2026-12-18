@@ -1,14 +1,15 @@
-const { writeState } = require("../core/state");
+const { scheduleStateWrite } = require("../core/state");
 
 const MAX_RELAY_TARGETS = 1000;
 
 function ensureRelayState(state) {
-  if (!state.relayTargets || typeof state.relayTargets !== "object") {
+  if (!state.relayTargets || typeof state.relayTargets !== "object" || Array.isArray(state.relayTargets)) {
     state.relayTargets = {};
   }
 }
 
 function storeRelayTarget(statePath, state, ownerMessageId, targetUserId) {
+  if (!ownerMessageId || !targetUserId) return;
   ensureRelayState(state);
   state.relayTargets[String(ownerMessageId)] = {
     targetUserId,
@@ -23,12 +24,14 @@ function storeRelayTarget(statePath, state, ownerMessageId, targetUserId) {
       .forEach(([key]) => delete state.relayTargets[key]);
   }
 
-  writeState(statePath, state);
+  scheduleStateWrite(statePath, state);
 }
 
 function getRelayTarget(state, replyMessageId) {
   ensureRelayState(state);
-  return state.relayTargets[String(replyMessageId)]?.targetUserId || null;
+  const key = String(replyMessageId);
+  if (!Object.prototype.hasOwnProperty.call(state.relayTargets, key)) return null;
+  return state.relayTargets[key]?.targetUserId || null;
 }
 
 module.exports = {

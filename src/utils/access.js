@@ -4,6 +4,9 @@ function isOwner(config, userId) {
 
 function isChannelOwner(config, senderChat) {
   if (!senderChat || senderChat.type !== "channel") return false;
+  if (config.channelChatId && String(senderChat.id) === String(config.channelChatId)) {
+    return true;
+  }
   return config.ownerUserIds.length > 0 && config.ownerUserIds.includes(senderChat.id);
 }
 

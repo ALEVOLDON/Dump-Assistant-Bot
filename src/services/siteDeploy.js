@@ -6,7 +6,9 @@ const { logger } = require("../core/logger");
 const execFileAsync = promisify(execFile);
 const GIT_TIMEOUT_MS = 60_000;
 
-async function deployWebsiteFile(config, absoluteFilePath) {
+let deployChain = Promise.resolve();
+
+async function runDeployWebsiteFile(config, absoluteFilePath) {
   const repoPath = path.resolve(config.websiteRepoPath);
   const relativePath = path.relative(repoPath, path.resolve(absoluteFilePath)).replace(/\\/g, "/");
 
@@ -43,6 +45,15 @@ async function deployWebsiteFile(config, absoluteFilePath) {
   logger.info("[Deploy] Media pushed to website repo; Vercel redeploy started");
 
   return { pushed: true };
+}
+
+function deployWebsiteFile(config, absoluteFilePath) {
+  const task = deployChain.then(
+    () => runDeployWebsiteFile(config, absoluteFilePath),
+    () => runDeployWebsiteFile(config, absoluteFilePath)
+  );
+  deployChain = task.catch(() => {});
+  return task;
 }
 
 module.exports = { deployWebsiteFile };

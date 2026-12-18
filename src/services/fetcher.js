@@ -102,10 +102,11 @@ function isPrivateIpv6(ip) {
     normalized === "::1" ||
     normalized === "::" ||
     normalized.startsWith("64:ff9b:") ||
-    normalized.startsWith("fe80:") ||
-    normalized.startsWith("fc") ||
-    normalized.startsWith("fd") ||
-    normalized.startsWith("ff")
+    /^fe[89ab][0-9a-f]?:/i.test(normalized) ||
+    normalized.startsWith("2001:db8:") ||
+    normalized.startsWith("2002:") ||
+    /^f[cd][0-9a-f]{2}:/i.test(normalized) ||
+    /^ff[0-9a-f]{2}:/i.test(normalized)
   );
 }
 
@@ -121,8 +122,8 @@ function isSafeUrl(urlString) {
   try {
     const parsed = new URL(urlString);
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return false;
-    const host = parsed.hostname.replace(/^\[|\]$/g, "");
-    if (host === "localhost" || host.endsWith(".local")) return false;
+    const host = parsed.hostname.replace(/^\[|\]$/g, "").replace(/\.+$/, "").toLowerCase();
+    if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local")) return false;
 
     const hostIpFamily = net.isIP(host);
     if (hostIpFamily) {
@@ -261,9 +262,13 @@ function extractYoutubeVideoId(urlString) {
   return null;
 }
 
+function isValidYoutubeId(id) {
+  return typeof id === "string" && /^[a-zA-Z0-9_-]{11}$/.test(id);
+}
+
 function getYoutubeThumbnailUrl(urlString) {
   const id = extractYoutubeVideoId(urlString);
-  if (id) {
+  if (isValidYoutubeId(id)) {
     return `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
   }
   return null;
@@ -271,7 +276,7 @@ function getYoutubeThumbnailUrl(urlString) {
 
 function toCanonicalYoutubeUrl(urlString) {
   const id = extractYoutubeVideoId(urlString);
-  if (id) {
+  if (isValidYoutubeId(id)) {
     return `https://www.youtube.com/watch?v=${id}`;
   }
   return urlString;

@@ -1,6 +1,13 @@
-function unescapeLiteralNewlines(str) {
+function unescapeOutsideCode(str) {
   if (!str || typeof str !== "string") return str;
-  return str.replace(/\\r\\n/g, "\n").replace(/\\n/g, "\n").replace(/\\t/g, "\t");
+  // Preserve literal \n and \t inside fenced or inline code blocks
+  const parts = str.split(/(```[\s\S]*?```|`[^`\n]+`)/g);
+  return parts
+    .map((part, idx) => {
+      if (idx % 2 === 1) return part;
+      return part.replace(/\\r\\n/g, "\n").replace(/\\n/g, "\n").replace(/\\t/g, "\t");
+    })
+    .join("");
 }
 
 function parseDecisionJson(content) {
@@ -19,10 +26,10 @@ function parseDecisionJson(content) {
       return { should_reply: false, reason: "invalid_json", reply_text: "", risk: "low" };
     }
     if (typeof parsed.reply_text === "string") {
-      parsed.reply_text = unescapeLiteralNewlines(parsed.reply_text);
+      parsed.reply_text = unescapeOutsideCode(parsed.reply_text);
     }
     if (typeof parsed.reason === "string") {
-      parsed.reason = unescapeLiteralNewlines(parsed.reason);
+      parsed.reason = unescapeOutsideCode(parsed.reason);
     }
     return parsed;
   } catch {

@@ -1,6 +1,6 @@
 {
   "name": "telegram-channel-assistant",
-  "version": "0.10.0",
+  "version": "0.10.1",
   "private": true,
   "description": "Simple Telegram assistant for channel discussion comments",
   "main": "src/index.js",

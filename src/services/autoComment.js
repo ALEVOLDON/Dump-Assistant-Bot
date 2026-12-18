@@ -34,7 +34,7 @@ function createAutoCommentHandler({ config, state, rememberMessage, trimReply, i
 
     logger.info(`[AutoComment] Generating first comment for post: ${message.message_id}`);
 
-    const urls = extractUrls(text);
+    const urls = extractUrls(text).slice(0, 2);
     const urlContents = {};
     if (urls.length > 0) {
       logger.info(`[AutoComment] Fetching ${urls.length} URL(s) for context...`);

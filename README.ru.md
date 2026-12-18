@@ -2,7 +2,7 @@
 
 [English](README.md) · [Русская версия](README.ru.md) · [Сайт](https://alevoldon.github.io/Dump-Assistant-Bot/)
 
-![Version](https://img.shields.io/badge/v0.10.0-18181b?style=flat-square)
+![Version](https://img.shields.io/badge/v0.10.1-18181b?style=flat-square)
 ![Node.js](https://img.shields.io/badge/Node.js-22+-18181b?style=flat-square&logo=node.js&logoColor=white)
 ![Telegram](https://img.shields.io/badge/Telegram-Bot-18181b?style=flat-square&logo=telegram&logoColor=white)
 ![Gemini](https://img.shields.io/badge/Gemini-Helium%20%2F%20Flash%20Lite-18181b?style=flat-square)
@@ -103,7 +103,7 @@ npm start
 * **Быстрый доступ по `/start`**: в личных сообщениях владельца команда `/start` также присылает inline-кнопку «🛠 Панель управления» для открытия админки в один клик.
 
 #### Быстрый запуск на Windows в один клик:
-Запустите файл [start.bat](start.bat) в корневой папке проекта. Он автоматически откроет консоли и запустит:
+Запустите файл [start.example.bat](start.example.bat) в корневой папке проекта. Он автоматически откроет консоли и запустит:
 1. Локальный веб-сервер бота (`npm start` на порту `3001` или указанном в `PORT` в `.env`).
 2. Туннель `ngrok` на ваш выделенный домен (или бесплатный случайный домен).
 
@@ -118,7 +118,7 @@ npm start
    ```
 3. Запустите туннель для порта бота (по умолчанию `3001`):
    ```bash
-   ngrok http --domain=your-domain.ngrok-free.app 3001
+   ngrok http --url=your-domain.ngrok-free.app 3001
    ```
 4. Укажите полученную ссылку в `.env`:
    ```env

@@ -6,7 +6,6 @@
   <title>Dump Assistant — Admin</title>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"/>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script src="https://unpkg.com/lucide@latest"></script>
   <style>
     :root {
       --bg: #0c0c0e;
@@ -186,7 +185,12 @@
     .toggle-info p { font-size: 12px; color: var(--text3); }
 
     .toggle-switch { position: relative; flex-shrink: 0; }
-    .toggle-switch input { display: none; }
+    .toggle-switch input {
+      position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; overflow: hidden;
+    }
+    .toggle-switch input:focus-visible + .toggle-track {
+      outline: 2px solid var(--text); outline-offset: 2px;
+    }
 
     .toggle-track {
       width: 42px; height: 24px;
@@ -631,12 +635,12 @@
   </div>
 
   <!-- Bottom Navigation -->
-  <nav class="bottom-nav">
-    <button class="nav-btn active" id="nav-dashboard">
+  <nav class="bottom-nav" role="tablist" aria-label="Navigation">
+    <button class="nav-btn active" id="nav-dashboard" role="tab" aria-selected="true" aria-controls="section-dashboard">
       <i data-lucide="sliders-horizontal"></i>
       <span data-i18n="nav_dashboard">Управление</span>
     </button>
-    <button class="nav-btn" id="nav-composer">
+    <button class="nav-btn" id="nav-composer" role="tab" aria-selected="false" aria-controls="section-composer">
       <i data-lucide="edit-3"></i>
       <span data-i18n="nav_composer">Постинг</span>
     </button>
@@ -649,6 +653,5 @@
   </div>
 
   <script type="module" src="./src/app.js"></script>
-  <script>document.addEventListener('DOMContentLoaded', () => lucide.createIcons());</script>
 </body>
 </html>

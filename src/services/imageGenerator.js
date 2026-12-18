@@ -99,8 +99,6 @@ async function generateCoverWithGemini({ prompt, title, theme = "cyber", timeout
       })
     });
 
-    clearTimeout(timeoutId);
-
     if (!response.ok) {
       const errText = await response.text().catch(() => "");
       throw new Error(`Gemini Image API responded with status ${response.status}: ${errText.slice(0, 250)}`);
@@ -133,9 +131,10 @@ async function generateCoverWithGemini({ prompt, title, theme = "cyber", timeout
       theme
     };
   } catch (err) {
-    clearTimeout(timeoutId);
     logger.error(`[ImageGen] Gemini image generation failed: ${err.message}`);
     throw err;
+  } finally {
+    clearTimeout(timeoutId);
   }
 }
 

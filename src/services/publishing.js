@@ -402,8 +402,8 @@ function truncateHtmlSafely(html, maxLen = 1024) {
       closingTags += `</${stack.pop()}>`;
     }
     let closed = cleanStr + closingTags;
-    // Удаляем оторванные или пустые цитаты, если срез пришелся на самое начало цитаты
-    closed = closed.replace(/<blockquote>(?:\s*💡?\s*(?:<b>)?(?:Почему это важно:?|Контекст:?)(?:<\/b>)?\s*)?[^<]{0,25}<\/blockquote>/gi, "").trim();
+    // Удаляем только полностью пустые цитаты, если срез пришёлся на самый старт тега
+    closed = closed.replace(/<blockquote(?:\s+expandable)?>\s*<\/blockquote>/gi, "").trim();
     return closed;
   }
 
@@ -414,13 +414,32 @@ function truncateHtmlSafely(html, maxLen = 1024) {
     cutIndex = lastSpace;
   }
 
-  let truncatedBody = closeOpenTags(body.slice(0, cutIndex)) + ellipsis;
+  const safeCut = (idx) => {
+    let i = Math.max(0, Math.min(idx, body.length));
+    // Avoid splitting an HTML entity (&amp;) or UTF-16 surrogate pair
+    const tail = body.slice(Math.max(0, i - 10), i);
+    const amp = tail.lastIndexOf("&");
+    if (amp !== -1 && !tail.slice(amp).includes(";")) {
+      i -= (tail.length - amp);
+    }
+    if (i > 0 && i < body.length) {
+      const prev = body.charCodeAt(i - 1);
+      if (prev >= 0xd800 && prev <= 0xdbff) i -= 1;
+    }
+    return Math.max(0, i);
+  };
+
+  let truncatedBody = closeOpenTags(body.slice(0, safeCut(cutIndex))) + ellipsis;
   let candidate = truncatedBody + (footer ? footer : "");
 
   while (candidate.length > maxLen && cutIndex > 50) {
     cutIndex -= (candidate.length - maxLen + 5);
-    truncatedBody = closeOpenTags(body.slice(0, Math.max(0, cutIndex))) + ellipsis;
+    truncatedBody = closeOpenTags(body.slice(0, safeCut(cutIndex))) + ellipsis;
     candidate = truncatedBody + (footer ? footer : "");
+  }
+
+  if (candidate.length > maxLen) {
+    candidate = closeOpenTags(body.slice(0, safeCut(maxLen - ellipsis.length))) + ellipsis;
   }
 
   return candidate;
@@ -831,25 +850,17 @@ async function handleArticleCommand(ctx, bot, config, msg, state = null, options
   const { forcedDraftText = null, isRaw = null } = options || {};
   const caption = msg.caption || "";
   const rawText = (msg.text || caption).trim();
+  const articleMatch = rawText.match(/^\/(articleraw|article_raw|postarticle|post_article|article)(?:@[a-z0-9_]+)?(?:\s+|$)/i);
   const isArticleRaw = isRaw !== null
     ? Boolean(isRaw)
-    : (rawText.startsWith("/articleraw") || rawText.startsWith("/article_raw"));
-  const isArticle = forcedDraftText !== null ||
-    rawText.startsWith("/article") ||
-    rawText.startsWith("/postarticle") ||
-    rawText.startsWith("/post_article");
+    : Boolean(articleMatch && (articleMatch[1].toLowerCase() === "articleraw" || articleMatch[1].toLowerCase() === "article_raw"));
+  const isArticle = forcedDraftText !== null || Boolean(articleMatch);
 
   if (!isArticle) return false;
 
   let draftText = forcedDraftText !== null ? String(forcedDraftText).trim() : "";
-  if (forcedDraftText === null) {
-    let commandLength = 8;
-    if (rawText.startsWith("/articleraw")) commandLength = 11;
-    else if (rawText.startsWith("/article_raw")) commandLength = 12;
-    else if (rawText.startsWith("/postarticle")) commandLength = 12;
-    else if (rawText.startsWith("/post_article")) commandLength = 13;
-
-    draftText = rawText.slice(commandLength).trim();
+  if (forcedDraftText === null && articleMatch) {
+    draftText = rawText.slice(articleMatch[0].length).trim();
   }
   if (!draftText) {
     await ctx.reply("❌ Текст статьи пуст! Напишите черновик статьи после команды, например:\n`/article Заголовок и текст статьи...`");
@@ -934,16 +945,11 @@ async function handleArticleCommand(ctx, bot, config, msg, state = null, options
 async function handlePostCommand(ctx, bot, config, msg, state = null) {
   const caption = msg.caption || "";
   const rawText = (msg.text || caption).trim();
-  const isPostRaw = rawText.startsWith("/postraw") || rawText.startsWith("/post_raw");
-  const isPostLink = rawText.startsWith("/postlink") || rawText.startsWith("/post_link");
-  const isPostAudio = rawText.startsWith("/postaudio") || rawText.startsWith("/post_audio");
-  const isArticleCmd = rawText.startsWith("/article") || rawText.startsWith("/postarticle") || rawText.startsWith("/post_article");
-  const isPost = rawText.startsWith("/post") && !isPostLink && !isPostAudio && !isArticleCmd;
+  const postMatch = rawText.match(/^\/(postraw|post_raw|post)(?:@[a-z0-9_]+)?(?:\s+|$)/i);
+  if (!postMatch) return false;
 
-  if (!isPost) return false;
-
-  const commandLength = isPostRaw ? (rawText.startsWith("/postraw") ? 8 : 9) : 5;
-  let postText = rawText.slice(commandLength).trim();
+  const isPostRaw = postMatch[1].toLowerCase() !== "post";
+  let postText = rawText.slice(postMatch[0].length).trim();
 
   if (!postText) {
     await ctx.reply("❌ Текст поста пуст! Напишите ваш текст после команды.");
@@ -1160,7 +1166,10 @@ function formatDraftPreviewHtml(postText, url, hasMedia = false) {
   const mediaHint = hasMedia ? "🖼 с медиа" : "📝 без картинки";
   const charCount = rendered.length;
   const limitWarn = hasMedia && charCount > 1024 ? " ⚠️ >1024" : "";
-  return `<b>👁 Предпросмотр поста</b> (${mediaHint}, ${charCount} симв.${limitWarn})\n\n${rendered}`;
+  const header = `<b>👁 Предпросмотр поста</b> (${mediaHint}, ${charCount} симв.${limitWarn})\n\n`;
+  const maxBody = Math.max(200, 4096 - header.length);
+  const safeBody = rendered.length > maxBody ? truncateHtmlSafely(rendered, maxBody) : rendered;
+  return `${header}${safeBody}`;
 }
 
 async function generatePostFromLinkContent(config, url, content, state = null, inlineMedia = null, extraInstruction = "") {
@@ -1348,8 +1357,12 @@ async function consumePendingDraftNote(ctx, bot, config, msg) {
   const userId = ctx.from?.id;
   if (!userId || !pendingNoteByUser.has(userId)) return false;
 
-  const noteText = String(msg.text || "").trim();
-  if (!noteText || noteText.startsWith("/")) return false;
+  const noteText = String(msg.text || msg.caption || "").trim();
+  if (!noteText) return false;
+  if (noteText.startsWith("/")) {
+    pendingNoteByUser.delete(userId);
+    return false;
+  }
 
   const draftId = pendingNoteByUser.get(userId);
   pendingNoteByUser.delete(userId);
