@@ -2,7 +2,7 @@
 
 [English](README.md) · [Русская версия](README.ru.md) · [Сайт](https://alevoldon.github.io/Dump-Assistant-Bot/)
 
-![Version](https://img.shields.io/badge/v0.9.0-18181b?style=flat-square)
+![Version](https://img.shields.io/badge/v0.10.0-18181b?style=flat-square)
 ![Node.js](https://img.shields.io/badge/Node.js-22+-18181b?style=flat-square&logo=node.js&logoColor=white)
 ![Telegram](https://img.shields.io/badge/Telegram-Bot-18181b?style=flat-square&logo=telegram&logoColor=white)
 ![Gemini](https://img.shields.io/badge/Gemini-Helium%20%2F%20Flash%20Lite-18181b?style=flat-square)
