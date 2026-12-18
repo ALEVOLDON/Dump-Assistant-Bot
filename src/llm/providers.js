@@ -92,13 +92,24 @@ async function createGeminiDecision(config, payload) {
   }
 
   const data = await response.json();
-  const responseParts = data.candidates?.[0]?.content?.parts || [];
-  const answerPart = responseParts.find((p) => !p.thought && typeof p.text === "string") || responseParts[0];
-  const content = answerPart?.text || "{}";
+  const candidate = data.candidates?.[0];
+  const responseParts = candidate?.content?.parts || [];
+  const answerPart =
+    responseParts.find((p) => !p.thought && typeof p.text === "string" && p.text.trim().length > 0) ||
+    responseParts.find((p) => typeof p.text === "string" && p.text.trim().length > 0) ||
+    responseParts[0];
+  const rawText = typeof answerPart?.text === "string" ? answerPart.text : "";
+  const content = rawText.trim() ? rawText : "{}";
   const usage = data.usageMetadata || {};
 
   const parsed = parseDecisionJson(content);
-  if (parsed.reason === "invalid_json") {
+  if (!rawText.trim()) {
+    const finishReason = candidate?.finishReason || "";
+    const blockReason = data.promptFeedback?.blockReason || "";
+    const diag = blockReason ? `blocked:${blockReason}` : (finishReason ? `empty:${finishReason}` : "empty_response");
+    if (!parsed.reason) parsed.reason = diag;
+    console.warn(`[Gemini] Empty response (${activeModel}): ${diag}`);
+  } else if (parsed.reason === "invalid_json") {
     console.error("[Gemini] Bad JSON:", content.slice(0, 200));
   }
 

@@ -751,6 +751,17 @@ describe("Publishing Commands and LLM Formatting", () => {
       globalThis.fetch = originalFetch;
     }
   });
+
+  it("normalizes collapsed bullets, source link, and hashtags in normalizePostLayout", () => {
+    const { normalizePostLayout } = require("../src/services/publishing");
+    const collapsed =
+      "Google выкатила Helium. - На 40%+ меньше токенов - В тестах до 2x быстрее - `/swarm` запускает 4 воркера 🔗 [Источник](https://x.com/test/1) #AI #Gemini";
+    const normalized = normalizePostLayout(collapsed);
+    assert.ok(normalized.includes("\n- На 40%+ меньше токенов"));
+    assert.ok(normalized.includes("\n- В тестах до 2x быстрее"));
+    assert.ok(normalized.includes("\n- `/swarm` запускает 4 воркера"));
+    assert.ok(normalized.includes("\n\n🔗 [Источник](https://x.com/test/1)\n#AI #Gemini"));
+  });
 });
 
 

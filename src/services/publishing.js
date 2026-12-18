@@ -52,33 +52,34 @@ const LINK_POST_SYSTEM_PROMPT = `Ты — разработчик и автор �
 * Не пиши CAPS LOCK'ом (кроме аббревиатур AI, LLM, CLI, API, GPU, OSS).
 * Не ставь больше 0–2 самых точных хештегов (никаких простыней из 4–6 тегов).
 
-### Стиль и объём
+### Стиль, оформление и объём
 * Пиши по-русски, живо и по делу — как инженер рассказывает коллеге о находке.
 * Объём: строго 420–620 символов (не более 660 символов), чтобы пост целиком помещался в подпись к картинке Telegram (1024 символа с HTML-разметкой) и не обрезался.
-* Оформление: чистые списки через "- " (без шаблонных синих ромбиков 🔹). Эмодзи — максимум 1 в заголовке (можно и без него) и 1 у ссылки на источник.
+* Обязательно разделяй блоки пустой строкой (\`\\n\\n\`) внутри JSON-поля \`reply_text\`: заголовок на первой строке, затем пустая строка, затем абзац, затем пустая строка, затем список (каждый пункт \`- ...\` строго с новой строки \`\\n\`), затем пустая строка, затем вывод, затем пустая строка и ссылка \`🔗 [Источник](...)\`. Никогда не склеивай весь пост в одну строку.
+* В заголовке ставь 1 уместный эмодзи (например, \`# ⚡ ...\`, \`# 🛠 ...\`, \`# 🧠 ...\`, \`# 📰 ...\`). Внутри текста можно выделить жирным 1–2 ключевых факта или цифры (\`**на 40%+ меньше**\`), чтобы пост легко сканировался глазами. Списки — чистые \`- ...\` (без синих ромбиков 🔹).
 
-### Ориентир по голосу (не копируй тему, бери тон)
+### Ориентир по голосу (не копируй тему, бери тон и вёрстку)
 * Плохо: "# 🚀 Новый инструмент для ИИ\\n📌 TL;DR: Вышел мощный инструмент, который выводит разработку на новый уровень и открывает новые горизонты..."
-* Хорошо: "# Появился локальный индексер для монорепо\\nОбычный grep на 200K файлов тормозит, а тут автор собрал лёгкий индекс поверх SQLite — поиск по коду и символам отвечает за миллисекунды прямо из CLI.\\n- Ставится одной командой, без Docker и облака\\n- Понимает TypeScript, Python и Go\\n- Минус: нет инкрементального обновления на Windows\\nПодойдёт, если устали ждать IDE на больших проектах."
+* Хорошо: "# 🛠 Локальный индексер для монорепо\\n\\nОбычный grep на 200K файлов тормозит, а тут автор собрал лёгкий индекс поверх SQLite — поиск по коду и символам отвечает за **миллисекунды** прямо из CLI.\\n\\n- Ставится одной командой, без Docker и облака\\n- Понимает TypeScript, Python и Go\\n- Минус: нет инкрементального обновления на Windows\\n\\nПодойдёт, если устали ждать IDE на больших проектах."
 
 ### Выбери 1 из 3 форматов (подходящий под материал, НЕ лепи все посты одинаково):
 1. **Разбор инструмента / релиза:**
-   - Заголовок: \`# Название и главная суть\` (эмодзи — только если в тему)
+   - Заголовок: \`# ⚡ Название и главная суть\` (1 эмодзи по смыслу)
    - 1 короткий абзац (2–3 предложения): что конкретно вышло и какую задачу решает.
-   - 3–4 конкретных факта/возможности с цифрами, командами или ограничениями (список \`- ...\`).
+   - 3–4 конкретных факта/возможности с цифрами, командами или ограничениями (каждый пункт с новой строки: \`- ...\`).
    - 1 строка практического вывода своими словами (кому пригодится или в чём подвох).
 2. **Подборка / стек (если в источнике список инструментов):**
-   - Заголовок: \`# Конкретная тема подборки\`
+   - Заголовок: \`# 🛠 Конкретная тема подборки\`
    - 1 предложение вводной.
-   - 4–5 самых интересных конкретных инструментов из источника: \`- **Имя** — что делает в 4–6 словах\`.
+   - 4–5 самых интересных конкретных инструментов из источника (каждый с новой строки: \`- **Имя** — что делает в 4–6 словах\`).
 3. **Короткая новость / кейс:**
-   - Заголовок: \`# Суть новости с фактом или цифрой\`
+   - Заголовок: \`# 📰 Суть новости с фактом или цифрой\`
    - 2 коротких абзаца с конкретными деталями (что сделали, какие цифры/бенчмарки, что меняется для разработчиков).
 
 ### Обязательное завершение
-В конце добавь кликабельную ссылку строго из <link_url>:
+С новой пустой строки в конце добавь кликабельную ссылку строго из <link_url>:
 🔗 [Источник](<ссылка>)
-При желании добавь 0–2 точных хештега на новой строке (например: \`#AI #OpenSource\`). Никогда не выдумывай сторонние URL-ссылки.
+На следующей отдельной строке при желании добавь 0–2 точных хештега (например: \`#AI #OpenSource\`). Никогда не выдумывай сторонние URL-ссылки.
 
 ### Критические правила:
 - Ссылка на источник передается в XML-тегах <link_url>...</link_url>. Контент страницы передан в <link_content>...</link_content>.
@@ -162,6 +163,33 @@ function getPostThinkingLevel(config) {
     return config.geminiPostThinkingLevel;
   }
   return null;
+}
+
+function normalizePostLayout(text) {
+  let out = String(text || "").replace(/\r\n/g, "\n").trim();
+  if (!out) return out;
+
+  // Ensure source link starts on a new paragraph if model collapsed newlines
+  out = out.replace(/([^\n])[ \t]+(🔗\s*\[[^\]]+\]\([^)]+\))/g, "$1\n\n$2");
+
+  // Ensure trailing hashtags after source link sit on their own line
+  out = out.replace(/(🔗\s*\[[^\]]+\]\([^)]+\))[ \t]+((?:#[a-zA-Zа-яА-ЯёЁ0-9_]+\s*)+)$/g, "$1\n$2");
+
+  // If multiple "- " bullet items were collapsed onto one line, break them onto separate lines
+  out = out.split("\n").map((line) => {
+    const trimmed = line.trim();
+    const bulletHits = trimmed.match(/ - (?=[A-ZА-ЯЁ`*"']|\d|\/)/g) || [];
+    if (bulletHits.length >= 2) {
+      return trimmed
+        .replace(/([.!?:;»)])[ \t]+- (?=[A-ZА-ЯЁ`*"']|\d|\/)/g, "$1\n- ")
+        .replace(/([a-zа-яё0-9`])[ \t]+- (?=[A-ZА-ЯЁ`*"']|\d|\/)/g, "$1\n- ");
+    }
+    return line;
+  }).join("\n");
+
+  // Clean up excessive blank lines
+  out = out.replace(/\n{3,}/g, "\n\n").trim();
+  return out;
 }
 
 function appendChannelSignature(text, config) {
@@ -1163,10 +1191,27 @@ async function generatePostFromLinkContent(config, url, content, state = null, i
     scheduleStateWrite(config.statePath, state);
   }
 
-  if (response.result.reply_text) {
-    return response.result.reply_text.trim();
+  if (response.result.reply_text && response.result.reply_text.trim()) {
+    return normalizePostLayout(response.result.reply_text);
   }
-  throw new Error(`Модель не вернула текст для поста (reason: ${response.result.reason || "unknown"})`);
+
+  // Retry once on empty reply_text (e.g., intermittent empty response from thinking models on video inputs)
+  const firstReason = response.result.reason || "unknown";
+  logger.warn(`[Publishing] Empty link post reply (${firstReason}). Retrying once${inlineMedia ? " without media" : ""}...`);
+  const retryPayload = {
+    ...requestPayload,
+    inlineMedia: null,
+    userPrompt: `${requestPayload.userPrompt}\n<retry_note>Предыдущий ответ был пуст (${firstReason}). Обязательно верни готовый текст поста в поле reply_text.</retry_note>`
+  };
+  const retryResponse = await createAssistantDecision(config, retryPayload);
+  if (state && retryResponse.usage) {
+    storeUsage(state, retryResponse.usage);
+    scheduleStateWrite(config.statePath, state);
+  }
+  if (retryResponse.result.reply_text && retryResponse.result.reply_text.trim()) {
+    return normalizePostLayout(retryResponse.result.reply_text);
+  }
+  throw new Error(`Модель не вернула текст для поста (reason: ${retryResponse.result.reason || firstReason})`);
 }
 
 async function handleLinkPost(ctx, bot, config, url, state = null) {
@@ -1746,6 +1791,7 @@ module.exports = {
   buildArticleAnnouncement,
   buildHabrExportMarkdown,
   appendChannelSignature,
+  normalizePostLayout,
   getPostModelOverride,
   publishToChannel,
   reformatPostWithLlm,
