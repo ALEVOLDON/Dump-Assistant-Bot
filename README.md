@@ -102,7 +102,7 @@ npm start
 
 ### 4. Web App Admin Panel & Scoped UI
 
-The bot includes an Express web server hosting a Telegram Mini App admin panel for adjusting AI settings, checking token usage, and publishing posts in the "Composer" tab.
+The bot includes an Express web server hosting a Telegram Mini App admin panel for adjusting AI settings (including dedicated `GEMINI_POST_MODEL` and `thinking level`), checking token usage, and publishing posts in the "Composer" tab.
 
 ![Admin Panel](assets/admin_panel_en.jpg)
 
@@ -248,7 +248,8 @@ Additional environment variables:
 - `WEBSITE_REPO_PATH` - Path to Vercel website folder (e.g., `portfolio-clone`).
 - `MEDIA_PUBLIC_BASE_URL` - Public URL for uploaded media (e.g., `https://alevoldon.com/media`).
 - `MEDIA_AUTO_DEPLOY` - Automatically commit and push media to Git (`true`/`false`).
-- `GEMINI_POST_MODEL` - Dedicated Gemini model for channel posts, link summaries, and articles (default: `gemini-3.8-flash`).
+- `GEMINI_POST_MODEL` - Dedicated Gemini model for channel posts, link summaries, and articles (default: `gemini-helium`).
+- `GEMINI_POST_THINKING_LEVEL` - Optional thinking level for Gemini post and article generation (`minimal`, `low`, `medium`, `high`, `xhigh`).
 - `GEMINI_IMAGE_MODEL` - Gemini image model for AI covers (default: `gemini-nano-banana-3`).
 - `GEMINI_TTS_MODEL` - Gemini TTS model for `/postaudio` and `/tts` (default: `gemini-3.8-flash-tts`).
 - `GEMINI_TTS_VOICE` - Prebuilt voice name: `Orus` (default), `Charon`, `Puck`, `Fenrir`, `Kore`, `Aoede`, `Zephyr`.

@@ -102,7 +102,7 @@ npm start
 
 ### 4. Панель управления (Admin Panel) и скрытие от гостей
 
-У бота есть веб-панель управления (Telegram Web App / Mini App), которая позволяет настраивать параметры ИИ, смотреть статистику использования токенов и создавать/публиковать посты во вкладке «Постинг».
+У бота есть веб-панель управления (Telegram Web App / Mini App), которая позволяет настраивать параметры ИИ (включая отдельную модель для постов и `thinking level`), смотреть статистику использования токенов и создавать/публиковать посты во вкладке «Постинг».
 
 ![Панель управления](assets/admin_panel_ru.png)
 
@@ -248,7 +248,8 @@ Ollama-переменные можно оставить в `.env`: они не �
 - `WEBSITE_REPO_PATH` - путь к репозиторию сайта на Vercel (например `portfolio-clone`).
 - `MEDIA_PUBLIC_BASE_URL` - публичный URL медиа, например `https://alevoldon.com/media`.
 - `MEDIA_AUTO_DEPLOY` - автоматически коммитить и пушить новые медиа в репозиторий сайта (`true`/`false`).
-- `GEMINI_POST_MODEL` - выделенная модель Gemini для постов, ссылок и статей (по умолчанию `gemini-3.8-flash`).
+- `GEMINI_POST_MODEL` - выделенная модель Gemini для постов, ссылок и статей (по умолчанию `gemini-helium`).
+- `GEMINI_POST_THINKING_LEVEL` - опциональный уровень размышлений для генерации постов и статей (`minimal`, `low`, `medium`, `high`, `xhigh`).
 - `GEMINI_IMAGE_MODEL` - модель генерации AI-обложек (по умолчанию `gemini-nano-banana-3`).
 - `GEMINI_TTS_MODEL` - модель Gemini TTS для `/postaudio` и `/tts` (по умолчанию `gemini-3.8-flash-tts`).
 - `GEMINI_TTS_VOICE` - голос озвучки: `Orus` (по умолчанию), `Charon`, `Puck`, `Fenrir`, `Kore`, `Aoede`, `Zephyr`.
