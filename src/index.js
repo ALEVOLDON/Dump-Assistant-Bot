@@ -57,6 +57,12 @@ if (config.llmProvider === "gemini") {
   }
   config.activeLlmModel = config.geminiModel;
   state.activeLlmModel = config.geminiModel;
+  if (typeof state.geminiPostModel === "string" && state.geminiPostModel.trim()) {
+    config.geminiPostModel = state.geminiPostModel.trim();
+  }
+  if (typeof state.geminiPostThinkingLevel === "string") {
+    config.geminiPostThinkingLevel = state.geminiPostThinkingLevel.trim().toLowerCase();
+  }
 } else if (config.llmProvider === "openai") {
   if (state.activeLlmModel) {
     config.openAiModel = state.activeLlmModel;

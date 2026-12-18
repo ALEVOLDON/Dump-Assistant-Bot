@@ -1,32 +1,28 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ru">
 <head>
   <meta charset="utf-8"/>
   <meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/>
-  <title>Dump Assistant — Admin Panel</title>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet"/>
+  <title>Dump Assistant — Admin</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"/>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
   <style>
     :root {
-      --accent: #6C63FF;
-      --accent2: #a78bfa;
-      --accent-glow: rgba(108, 99, 255, 0.35);
-      --green: #34d399;
-      --red: #f87171;
-      --yellow: #fbbf24;
-      --bg: #0d0d18;
-      --bg2: #12121f;
-      --bg3: #1a1a2e;
-      --card: rgba(255,255,255,0.04);
-      --card-border: rgba(255,255,255,0.08);
-      --card-hover: rgba(255,255,255,0.07);
-      --text: #e8e8f0;
-      --text2: #9090b0;
-      --text3: #5a5a7a;
-      --radius: 16px;
-      --radius-sm: 10px;
-      --shadow: 0 8px 32px rgba(0,0,0,0.4);
+      --bg: #0c0c0e;
+      --surface: #141417;
+      --surface-2: #1b1b1f;
+      --border: #25252b;
+      --border-strong: #34343d;
+      --text: #f4f4f5;
+      --text2: #a1a1aa;
+      --text3: #71717a;
+      --accent: #f4f4f5;
+      --accent-ink: #09090b;
+      --green: #22c55e;
+      --red: #ef4444;
+      --radius: 12px;
+      --radius-sm: 8px;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
@@ -34,29 +30,17 @@
     html, body {
       background: var(--bg);
       color: var(--text);
-      font-family: 'Inter', -apple-system, sans-serif;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 14px;
       min-height: 100vh;
       overflow-x: hidden;
-    }
-
-    /* Animated background */
-    body::before {
-      content: '';
-      position: fixed;
-      inset: 0;
-      background: 
-        radial-gradient(ellipse 80% 60% at 20% -10%, rgba(108,99,255,0.12) 0%, transparent 60%),
-        radial-gradient(ellipse 60% 50% at 80% 110%, rgba(167,139,250,0.08) 0%, transparent 60%);
-      pointer-events: none;
-      z-index: 0;
+      -webkit-font-smoothing: antialiased;
     }
 
     .app {
-      position: relative;
-      z-index: 1;
       max-width: 480px;
       margin: 0 auto;
-      padding: 0 0 100px;
+      padding: 0 0 92px;
     }
 
     /* ── Header ── */
@@ -64,157 +48,135 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 20px 16px 12px;
+      padding: 16px 16px 14px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 14px;
     }
 
-    .header-left { display: flex; align-items: center; gap: 12px; }
-    .header-right { display: flex; align-items: center; gap: 8px; }
+    .header-left { display: flex; align-items: center; gap: 11px; min-width: 0; }
+    .header-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 
     .avatar {
-      width: 44px; height: 44px;
-      border-radius: 14px;
-      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      width: 36px; height: 36px;
+      border-radius: 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--border-strong);
       display: flex; align-items: center; justify-content: center;
-      font-size: 18px; font-weight: 700; color: #fff;
-      box-shadow: 0 4px 16px var(--accent-glow);
+      font-size: 14px; font-weight: 600; color: var(--text);
       flex-shrink: 0;
     }
 
+    .header-info { min-width: 0; }
     .header-info h1 {
-      font-size: 16px; font-weight: 700;
-      background: linear-gradient(135deg, #fff 0%, var(--accent2) 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      background-clip: text;
-      line-height: 1.2;
+      font-size: 15px; font-weight: 600;
+      color: var(--text);
+      line-height: 1.25;
+      letter-spacing: -0.01em;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
 
     .header-info p {
-      font-size: 12px; color: var(--text3); margin-top: 2px;
+      font-size: 12px; color: var(--text3); margin-top: 1px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
 
+    .lang-btn {
+      padding: 5px 9px;
+      font-size: 11px; font-weight: 600;
+      border-radius: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text2);
+      cursor: pointer;
+      font-family: inherit;
+      letter-spacing: 0.03em;
+    }
+    .lang-btn:hover { border-color: var(--border-strong); color: var(--text); }
+
     .status-badge {
-      display: flex; align-items: center; gap: 6px;
-      background: rgba(52, 211, 153, 0.1);
-      border: 1px solid rgba(52, 211, 153, 0.2);
-      border-radius: 20px; padding: 5px 10px;
-      font-size: 11px; font-weight: 600; color: var(--green);
-      letter-spacing: 0.5px;
+      display: flex; align-items: center; gap: 5px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px; padding: 5px 8px;
+      font-size: 11px; font-weight: 500; color: var(--text2);
     }
 
     .status-dot {
       width: 6px; height: 6px; border-radius: 50%;
       background: var(--green);
-      animation: pulse-green 2s infinite;
-    }
-
-    @keyframes pulse-green {
-      0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(52,211,153,0.4); }
-      50% { opacity: 0.8; box-shadow: 0 0 0 4px rgba(52,211,153,0); }
     }
 
     /* ── Stats grid ── */
     .stats-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 10px;
+      gap: 8px;
       padding: 0 16px;
-      margin-bottom: 16px;
+      margin-bottom: 12px;
     }
 
     .stat-card {
-      background: var(--card);
-      border: 1px solid var(--card-border);
+      background: var(--surface);
+      border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 16px;
-      position: relative;
-      overflow: hidden;
-      transition: transform 0.2s, border-color 0.2s;
+      padding: 14px 15px;
     }
-
-    .stat-card::before {
-      content: '';
-      position: absolute;
-      top: 0; left: 0; right: 0;
-      height: 2px;
-      border-radius: 2px 2px 0 0;
-    }
-
-    .stat-card.purple::before { background: linear-gradient(90deg, var(--accent), var(--accent2)); }
-    .stat-card.green::before { background: linear-gradient(90deg, #34d399, #10b981); }
 
     .stat-label {
-      font-size: 10px; font-weight: 600;
-      text-transform: uppercase; letter-spacing: 0.8px;
+      font-size: 11px; font-weight: 500;
       color: var(--text3);
-      margin-bottom: 8px;
+      margin-bottom: 6px;
     }
 
     .stat-value {
-      font-size: 28px; font-weight: 800;
-      line-height: 1;
+      font-size: 24px; font-weight: 600;
+      color: var(--text);
+      line-height: 1.1;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
     }
 
-    .stat-card.purple .stat-value { color: var(--accent2); }
-    .stat-card.green .stat-value { color: var(--green); }
-
     .stat-unit {
-      font-size: 12px; font-weight: 500;
-      color: var(--text3); margin-left: 2px;
+      font-size: 12px; font-weight: 400;
+      color: var(--text3); margin-left: 3px;
     }
 
     /* ── Section card ── */
     .section-card {
-      background: var(--card);
-      border: 1px solid var(--card-border);
+      background: var(--surface);
+      border: 1px solid var(--border);
       border-radius: var(--radius);
-      margin: 0 16px 14px;
+      margin: 0 16px 12px;
       overflow: hidden;
-      transition: border-color 0.2s;
     }
 
     .section-header {
-      display: flex; align-items: center; gap: 10px;
-      padding: 16px 18px 14px;
-      border-bottom: 1px solid var(--card-border);
+      display: flex; align-items: center; gap: 8px;
+      padding: 12px 15px;
+      border-bottom: 1px solid var(--border);
     }
 
-    .section-icon {
-      width: 32px; height: 32px;
-      border-radius: 10px;
-      display: flex; align-items: center; justify-content: center;
+    .section-header svg {
+      width: 15px; height: 15px;
+      stroke-width: 1.8;
+      stroke: var(--text3);
+      fill: none;
       flex-shrink: 0;
     }
 
-    .section-icon svg {
-      width: 16px; height: 16px;
-      stroke-width: 2;
-    }
-
-    .section-icon.purple svg { stroke: var(--accent2); }
-    .section-icon.green svg { stroke: var(--green); }
-    .section-icon.yellow svg { stroke: var(--yellow); }
-
-    .section-icon.purple { background: rgba(108,99,255,0.15); }
-    .section-icon.green { background: rgba(52,211,153,0.12); }
-    .section-icon.yellow { background: rgba(251,191,36,0.12); }
-
     .section-title {
-      font-size: 13px; font-weight: 600;
-      color: var(--text);
-      letter-spacing: 0.2px;
+      font-size: 12px; font-weight: 600;
+      color: var(--text2);
+      letter-spacing: 0.01em;
     }
 
-    .section-body { padding: 16px 18px; }
+    .section-body { padding: 14px 15px; }
 
     /* ── Toggle row ── */
     .toggle-row {
       display: flex; align-items: center; justify-content: space-between;
-      padding: 12px 0;
-      border-bottom: 1px solid var(--card-border);
+      gap: 12px;
     }
-
-    .toggle-row:last-child { border-bottom: none; }
 
     .toggle-info h4 {
       font-size: 14px; font-weight: 500; color: var(--text);
@@ -223,203 +185,190 @@
 
     .toggle-info p { font-size: 12px; color: var(--text3); }
 
-    /* Toggle switch */
     .toggle-switch { position: relative; flex-shrink: 0; }
-
     .toggle-switch input { display: none; }
 
     .toggle-track {
-      width: 48px; height: 26px;
-      background: rgba(255,255,255,0.1);
-      border-radius: 13px;
+      width: 42px; height: 24px;
+      background: var(--surface-2);
+      border-radius: 12px;
       cursor: pointer;
       position: relative;
-      transition: background 0.3s;
-      border: 1px solid rgba(255,255,255,0.08);
+      transition: background 0.18s, border-color 0.18s;
+      border: 1px solid var(--border-strong);
     }
 
     .toggle-track::after {
       content: '';
       position: absolute;
-      top: 3px; left: 3px;
+      top: 2px; left: 2px;
       width: 18px; height: 18px;
       border-radius: 50%;
-      background: rgba(255,255,255,0.5);
-      transition: transform 0.3s, background 0.3s;
-      box-shadow: 0 1px 4px rgba(0,0,0,0.3);
+      background: var(--text2);
+      transition: transform 0.18s, background 0.18s;
     }
 
     .toggle-switch input:checked + .toggle-track {
-      background: var(--accent);
-      border-color: var(--accent);
+      background: var(--green);
+      border-color: var(--green);
     }
 
     .toggle-switch input:checked + .toggle-track::after {
-      transform: translateX(22px);
+      transform: translateX(18px);
       background: #fff;
     }
 
     /* ── Form fields ── */
-    .field-group { margin-bottom: 14px; }
+    .field-group { margin-bottom: 12px; }
     .field-group:last-child { margin-bottom: 0; }
 
     .field-label {
       display: block;
-      font-size: 11px; font-weight: 600;
-      text-transform: uppercase; letter-spacing: 0.7px;
+      font-size: 12px; font-weight: 500;
+      color: var(--text2);
+      margin-bottom: 5px;
+    }
+
+    .field-hint {
+      font-size: 11px;
       color: var(--text3);
-      margin-bottom: 6px;
+      margin-top: 4px;
     }
 
     .field-input, .field-select, .field-textarea {
       width: 100%;
-      background: rgba(255,255,255,0.04);
-      border: 1px solid var(--card-border);
+      background: var(--bg);
+      border: 1px solid var(--border);
       border-radius: var(--radius-sm);
-      padding: 11px 14px;
-      font-size: 14px; font-weight: 400;
+      padding: 9px 12px;
+      font-size: 13px; font-weight: 400;
       color: var(--text);
-      font-family: 'Inter', sans-serif;
-      transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+      font-family: inherit;
+      transition: border-color 0.15s;
       outline: none;
       -webkit-appearance: none;
     }
 
     .field-input:focus, .field-select:focus, .field-textarea:focus {
-      border-color: var(--accent);
-      background: rgba(108,99,255,0.05);
-      box-shadow: 0 0 0 3px rgba(108,99,255,0.12);
+      border-color: var(--border-strong);
     }
 
     .field-select {
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%235a5a7a' stroke-width='1.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' stroke='%2371717a' stroke-width='1.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
       background-repeat: no-repeat;
-      background-position: right 12px center;
-      padding-right: 36px;
+      background-position: right 11px center;
+      padding-right: 32px;
       cursor: pointer;
     }
 
     .field-select option {
-      background-color: var(--bg3);
+      background-color: var(--surface);
       color: var(--text);
     }
 
     .field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 
     .field-textarea {
-      min-height: 160px; resize: vertical;
-      line-height: 1.6;
+      min-height: 150px; resize: vertical;
+      line-height: 1.55;
+    }
+
+    .field-sep {
+      height: 1px;
+      background: var(--border);
+      margin: 14px 0;
     }
 
     /* ── Buttons ── */
     .btn {
-      display: flex; align-items: center; justify-content: center; gap: 8px;
-      border: none; border-radius: var(--radius-sm);
-      font-family: 'Inter', sans-serif;
-      font-size: 14px; font-weight: 600;
-      cursor: pointer; transition: all 0.2s;
-      padding: 13px 18px;
+      display: flex; align-items: center; justify-content: center; gap: 7px;
+      border: 1px solid transparent;
+      border-radius: var(--radius-sm);
+      font-family: inherit;
+      font-size: 13px; font-weight: 500;
+      cursor: pointer;
+      transition: opacity 0.15s, background 0.15s, border-color 0.15s;
+      padding: 10px 14px;
       white-space: nowrap;
     }
 
-    .btn:active { transform: scale(0.97); }
-    .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+    .btn:active { opacity: 0.8; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
     .btn-primary {
       width: 100%;
-      background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 100%);
-      color: #fff;
-      box-shadow: 0 4px 20px var(--accent-glow);
+      background: var(--accent);
+      color: var(--accent-ink);
+      font-weight: 600;
     }
-
-    .btn-primary:hover:not(:disabled) {
-      box-shadow: 0 6px 28px rgba(108,99,255,0.5);
-      filter: brightness(1.08);
-    }
+    .btn-primary:hover:not(:disabled) { opacity: 0.92; }
 
     .btn-success {
       width: 100%;
-      background: linear-gradient(135deg, #34d399 0%, #059669 100%);
-      color: #fff;
-      box-shadow: 0 4px 20px rgba(52,211,153,0.25);
+      background: var(--green);
+      color: #052e16;
+      font-weight: 600;
     }
+    .btn-success:hover:not(:disabled) { opacity: 0.92; }
 
     .btn-ghost {
       flex: 1;
-      background: rgba(255,255,255,0.05);
-      border: 1px solid var(--card-border);
+      background: var(--surface-2);
+      border-color: var(--border);
       color: var(--text2);
     }
-
-    .btn-ghost:hover { background: rgba(255,255,255,0.09); color: var(--text); }
-
-    .btn-ghost.active {
-      background: rgba(108,99,255,0.15);
-      border-color: rgba(108,99,255,0.4);
-      color: var(--accent2);
-    }
+    .btn-ghost:hover:not(:disabled) { border-color: var(--border-strong); color: var(--text); }
 
     .btn-row { display: flex; gap: 8px; }
 
-    /* ── Bottom Nav ── */
-    .bottom-nav {
-      position: fixed;
-      bottom: 0; left: 0; right: 0;
-      background: rgba(13,13,24,0.9);
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
-      border-top: 1px solid var(--card-border);
-      padding: 8px 24px 24px;
-      display: flex; gap: 8px;
-      max-width: 480px;
-      margin: 0 auto;
-      left: 50%;
-      transform: translateX(-50%);
-      width: 100%;
-      z-index: 100;
-    }
-
-    .nav-btn {
-      flex: 1;
-      display: flex; flex-direction: column; align-items: center; gap: 4px;
-      padding: 10px 8px;
-      border: none; border-radius: var(--radius-sm);
-      background: transparent;
-      color: var(--text3);
-      font-family: 'Inter', sans-serif;
-      font-size: 11px; font-weight: 500;
-      cursor: pointer; transition: all 0.2s;
-    }
-
-    .nav-btn.active {
-      color: var(--accent2);
-      background: rgba(108,99,255,0.1);
-    }
-
-    .nav-btn .nav-icon {
-      width: 22px; height: 22px;
-      display: flex; align-items: center; justify-content: center;
-    }
-
-    .nav-btn .nav-icon svg {
-      width: 22px; height: 22px;
-      stroke-width: 1.8;
-      stroke: currentColor;
-      fill: none;
-    }
-
     .btn svg {
-      width: 16px; height: 16px;
-      stroke-width: 2;
+      width: 14px; height: 14px;
+      stroke-width: 1.9;
       stroke: currentColor;
       fill: none;
       flex-shrink: 0;
     }
 
-    .preview-label svg {
-      width: 14px; height: 14px;
-      stroke-width: 2;
-      stroke: var(--accent2);
+    /* ── Bottom Nav ── */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0; left: 50%;
+      transform: translateX(-50%);
+      width: 100%;
+      max-width: 480px;
+      background: rgba(12, 12, 14, 0.94);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border);
+      padding: 8px 16px calc(10px + env(safe-area-inset-bottom));
+      display: flex; gap: 6px;
+      z-index: 100;
+    }
+
+    .nav-btn {
+      flex: 1;
+      display: flex; align-items: center; justify-content: center; gap: 7px;
+      padding: 9px 10px;
+      border: 1px solid transparent;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      color: var(--text3);
+      font-family: inherit;
+      font-size: 13px; font-weight: 500;
+      cursor: pointer;
+      transition: color 0.15s, background 0.15s, border-color 0.15s;
+    }
+
+    .nav-btn.active {
+      color: var(--text);
+      background: var(--surface);
+      border-color: var(--border);
+    }
+
+    .nav-btn svg {
+      width: 16px; height: 16px;
+      stroke-width: 1.8;
+      stroke: currentColor;
       fill: none;
     }
 
@@ -430,96 +379,70 @@
     /* ── URL input row ── */
     .url-row { display: flex; gap: 8px; }
     .url-row .field-input { flex: 1; }
-    .url-row .btn { flex-shrink: 0; padding: 11px 16px; font-size: 13px; }
+    .url-row .btn { flex-shrink: 0; width: auto; padding: 9px 14px; }
 
     /* ── Preview box ── */
     .preview-box {
-      background: #1a2733;
-      border: 1px solid #2b3d4f;
+      background: #17212b;
+      border: 1px solid #243342;
       border-radius: var(--radius-sm);
-      padding: 14px;
-      font-size: 14px; line-height: 1.5;
-      color: #e8e8f0;
+      padding: 13px;
+      font-size: 13.5px; line-height: 1.5;
+      color: #f4f4f5;
       white-space: pre-wrap; word-break: break-word;
-      margin-top: 12px;
+      margin-top: 8px;
     }
 
     .preview-label {
-      font-size: 11px; font-weight: 600;
-      text-transform: uppercase; letter-spacing: 0.7px;
-      color: var(--accent2);
-      margin-bottom: 8px;
-      display: flex; align-items: center; gap: 6px;
+      font-size: 11px; font-weight: 500;
+      color: var(--text3);
+      margin-top: 4px;
+      display: flex; align-items: center; gap: 5px;
+    }
+
+    .preview-label svg {
+      width: 12px; height: 12px;
+      stroke-width: 1.8;
+      stroke: currentColor;
+      fill: none;
     }
 
     /* ── Toast ── */
     .toast {
       position: fixed;
-      bottom: 95px;
-      left: 50%; transform: translateX(-50%) translateY(12px);
-      background: rgba(26,26,46,0.95);
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
-      border: 1px solid var(--card-border);
-      border-radius: 100px;
-      padding: 10px 18px;
+      bottom: 72px;
+      left: 50%; transform: translateX(-50%) translateY(8px);
+      background: var(--surface-2);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 9px 14px;
       font-size: 13px; font-weight: 500;
       color: var(--text);
       display: flex; align-items: center; gap: 8px;
-      box-shadow: var(--shadow);
       opacity: 0;
       pointer-events: none;
-      transition: opacity 0.3s, transform 0.3s;
+      transition: opacity 0.2s, transform 0.2s;
       z-index: 200;
       white-space: nowrap;
     }
 
-    .toast.show {
-      opacity: 1;
-      transform: translateX(-50%) translateY(0);
-    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
-    .toast-dot {
-      width: 8px; height: 8px; border-radius: 50%;
-      flex-shrink: 0;
-    }
-
+    .toast-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
     .toast.success .toast-dot { background: var(--green); }
     .toast.error .toast-dot { background: var(--red); }
-    .toast.info .toast-dot { background: var(--accent2); }
+    .toast.info .toast-dot { background: var(--text2); }
 
     /* ── Spinner ── */
     @keyframes spin { to { transform: rotate(360deg); } }
     .spinner {
-      width: 16px; height: 16px;
-      border: 2px solid rgba(255,255,255,0.2);
-      border-top-color: #fff;
+      width: 14px; height: 14px;
+      border: 2px solid rgba(113,113,122,0.3);
+      border-top-color: currentColor;
       border-radius: 50%;
       animation: spin 0.7s linear infinite;
       flex-shrink: 0;
     }
-
-    /* ── Divider ── */
-    .divider {
-      height: 1px;
-      background: var(--card-border);
-      margin: 4px 0;
-    }
-
-    /* ── Fade in ── */
-    @keyframes fadeUp {
-      from { opacity: 0; transform: translateY(12px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-
-    .section.active > * {
-      animation: fadeUp 0.3s ease both;
-    }
-
-    .section.active > *:nth-child(2) { animation-delay: 0.05s; }
-    .section.active > *:nth-child(3) { animation-delay: 0.1s; }
-    .section.active > *:nth-child(4) { animation-delay: 0.15s; }
-
   </style>
 </head>
 <body>
@@ -531,14 +454,14 @@
         <div class="avatar" id="user-avatar">D</div>
         <div class="header-info">
           <h1 id="user-name">Dump Assistant</h1>
-          <p id="user-status" data-i18n="user_status_loading">Loading...</p>
+          <p id="user-status" data-i18n="user_status_loading">Загрузка...</p>
         </div>
       </div>
       <div class="header-right">
-        <button id="app-lang-toggle" class="btn-ghost" style="padding: 4px 10px; font-size: 11px; font-weight: 700; border-radius: 12px; cursor: pointer; flex: none;">RU</button>
+        <button id="app-lang-toggle" class="lang-btn">EN</button>
         <div class="status-badge">
           <div class="status-dot"></div>
-          ONLINE
+          <span data-i18n="status_online">Online</span>
         </div>
       </div>
     </header>
@@ -546,17 +469,16 @@
     <!-- Section: Dashboard -->
     <section id="section-dashboard" class="section active">
 
-      <!-- Stats -->
       <div class="stats-grid">
-        <div class="stat-card purple">
-          <div class="stat-label" data-i18n="stat_requests">AI Requests</div>
+        <div class="stat-card">
+          <div class="stat-label" data-i18n="stat_requests">Запросы</div>
           <div>
             <span class="stat-value" id="stat-requests">—</span>
-            <span class="stat-unit" id="stat-requests-unit" data-i18n="stat_requests_unit">req</span>
+            <span class="stat-unit" id="stat-requests-unit" data-i18n="stat_requests_unit">шт</span>
           </div>
         </div>
-        <div class="stat-card green">
-          <div class="stat-label" data-i18n="stat_tokens">Tokens</div>
+        <div class="stat-card">
+          <div class="stat-label" data-i18n="stat_tokens">Токены</div>
           <div>
             <span class="stat-value" id="stat-tokens">—</span>
             <span class="stat-unit" id="stat-tokens-unit">k</span>
@@ -566,15 +488,11 @@
 
       <!-- Auto-reply toggle -->
       <div class="section-card">
-        <div class="section-header">
-          <div class="section-icon purple"><i data-lucide="bot"></i></div>
-          <div class="section-title" data-i18n="sec_bot_mode">Bot Mode</div>
-        </div>
-        <div class="section-body" style="padding-top:8px;padding-bottom:8px;">
+        <div class="section-body">
           <div class="toggle-row">
             <div class="toggle-info">
-              <h4 data-i18n="toggle_autoreply_title">Auto-replies</h4>
-              <p data-i18n="toggle_autoreply_desc">Reply to posts and comments</p>
+              <h4 data-i18n="toggle_autoreply_title">Автоответы</h4>
+              <p data-i18n="toggle_autoreply_desc">Ответы в комментариях под постами</p>
             </div>
             <label class="toggle-switch">
               <input type="checkbox" id="toggle-autoreply">
@@ -587,40 +505,64 @@
       <!-- AI Settings -->
       <div class="section-card">
         <div class="section-header">
-          <div class="section-icon yellow"><i data-lucide="sliders-horizontal"></i></div>
-          <div class="section-title" data-i18n="sec_ai_settings">AI Settings</div>
+          <i data-lucide="sliders-horizontal"></i>
+          <div class="section-title" data-i18n="sec_ai_settings">Модели и лимиты</div>
         </div>
         <div class="section-body">
 
           <div class="field-group">
-            <label class="field-label" for="select-provider" data-i18n="field_provider">Provider</label>
+            <label class="field-label" for="select-provider" data-i18n="field_provider">Провайдер</label>
             <select class="field-select" id="select-provider">
-              <option value="gemini">🟣 Google Gemini</option>
-              <option value="openai">🟢 OpenAI / Grok / OpenRouter</option>
-              <option value="ollama">🔵 Ollama (Local)</option>
+              <option value="gemini">Google Gemini</option>
+              <option value="openai">OpenAI / xAI / OpenRouter</option>
+              <option value="ollama">Ollama (локально)</option>
             </select>
           </div>
 
           <div class="field-group">
-            <label class="field-label" for="select-model" data-i18n="field_model">Model</label>
+            <label class="field-label" for="select-model" data-i18n="field_model">Модель для чата и комментариев</label>
             <select class="field-select" id="select-model"></select>
-            <input class="field-input" id="input-model-custom" type="text" placeholder="Enter model name..." data-i18n-placeholder="placeholder_custom_model" spellcheck="false" style="display: none; margin-top: 8px;"/>
+            <input class="field-input" id="input-model-custom" type="text" placeholder="Введите ID модели..." data-i18n-placeholder="placeholder_custom_model" spellcheck="false" style="display: none; margin-top: 6px;"/>
           </div>
+
+          <div id="gemini-post-settings">
+            <div class="field-sep"></div>
+
+            <div class="field-group">
+              <label class="field-label" for="select-post-model" data-i18n="field_post_model">Модель для постов и статей</label>
+              <select class="field-select" id="select-post-model"></select>
+              <input class="field-input" id="input-post-model-custom" type="text" placeholder="Введите ID модели..." data-i18n-placeholder="placeholder_custom_model" spellcheck="false" style="display: none; margin-top: 6px;"/>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="select-thinking-level" data-i18n="field_thinking_level">Thinking level</label>
+              <select class="field-select" id="select-thinking-level">
+                <option value="">По умолчанию модели</option>
+                <option value="minimal">minimal — быстрее всего</option>
+                <option value="low">low</option>
+                <option value="medium">medium — баланс</option>
+                <option value="high">high — максимум качества</option>
+                <option value="xhigh">xhigh</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field-sep"></div>
 
           <div class="field-grid field-group">
             <div>
-              <label class="field-label" for="input-max-chars" data-i18n="field_max_chars">Max Characters</label>
+              <label class="field-label" for="input-max-chars" data-i18n="field_max_chars">Лимит символов</label>
               <input class="field-input" id="input-max-chars" type="number" placeholder="260"/>
             </div>
             <div>
-              <label class="field-label" for="input-cooldown" data-i18n="field_cooldown">Cooldown (sec)</label>
+              <label class="field-label" for="input-cooldown" data-i18n="field_cooldown">Кулдаун (сек)</label>
               <input class="field-input" id="input-cooldown" type="number" placeholder="90"/>
             </div>
           </div>
 
           <button class="btn btn-primary" id="btn-save-settings">
-            <i data-lucide="save"></i>
-            <span data-i18n="btn_save_settings">Save Settings</span>
+            <i data-lucide="check"></i>
+            <span data-i18n="btn_save_settings">Сохранить</span>
           </button>
 
         </div>
@@ -631,48 +573,54 @@
     <!-- Section: Composer -->
     <section id="section-composer" class="section">
 
-      <!-- Generate from URL -->
       <div class="section-card">
         <div class="section-header">
-          <div class="section-icon purple"><i data-lucide="sparkles"></i></div>
-          <div class="section-title" data-i18n="sec_post_from_link">Post from Link</div>
+          <i data-lucide="link"></i>
+          <div class="section-title" data-i18n="sec_post_from_link">Пост из ссылки</div>
         </div>
         <div class="section-body">
           <div class="url-row">
             <input class="field-input" id="input-post-url" type="url" placeholder="https://example.com/article" data-i18n-placeholder="placeholder_post_url"/>
-            <button class="btn btn-primary" id="btn-generate-link" style="width:auto;"><i data-lucide="wand-sparkles"></i> <span data-i18n="btn_generate_link">AI</span></button>
+            <button class="btn btn-primary" id="btn-generate-link">
+              <i data-lucide="arrow-right"></i>
+              <span data-i18n="btn_generate_link">Собрать</span>
+            </button>
           </div>
         </div>
       </div>
 
-      <!-- Editor -->
       <div class="section-card">
         <div class="section-header">
-          <div class="section-icon green"><i data-lucide="pencil-line"></i></div>
-          <div class="section-title" data-i18n="sec_post_editor">Post Editor</div>
+          <i data-lucide="file-text"></i>
+          <div class="section-title" data-i18n="sec_post_editor">Редактор</div>
         </div>
         <div class="section-body">
 
           <div class="field-group">
-            <textarea class="field-textarea" id="textarea-post" placeholder="Write post text..." data-i18n-placeholder="placeholder_post_draft"></textarea>
+            <textarea class="field-textarea" id="textarea-post" placeholder="Текст поста..." data-i18n-placeholder="placeholder_post_draft"></textarea>
           </div>
 
           <div class="btn-row field-group">
-            <button class="btn btn-ghost" id="btn-reformat"><i data-lucide="wand-2"></i> <span data-i18n="btn_reformat">AI Style</span></button>
-            <button class="btn btn-ghost" id="btn-preview"><i data-lucide="eye"></i> <span data-i18n="btn_preview">Preview</span></button>
+            <button class="btn btn-ghost" id="btn-reformat">
+              <i data-lucide="align-left"></i>
+              <span data-i18n="btn_reformat">Разметить</span>
+            </button>
+            <button class="btn btn-ghost" id="btn-preview">
+              <i data-lucide="eye"></i>
+              <span data-i18n="btn_preview">Превью</span>
+            </button>
           </div>
 
-          <!-- Preview -->
           <div id="preview-container" style="display:none;">
             <div class="preview-label">
-              <i data-lucide="send"></i> <span data-i18n="label_telegram_preview">Telegram Preview</span>
+              <i data-lucide="eye"></i> <span data-i18n="label_telegram_preview">Предпросмотр</span>
             </div>
             <div class="preview-box" id="preview-box"></div>
           </div>
 
           <button class="btn btn-success" id="btn-publish" style="margin-top:12px;">
             <i data-lucide="send"></i>
-            <span data-i18n="btn_publish">Publish to Channel</span>
+            <span data-i18n="btn_publish">Опубликовать</span>
           </button>
 
         </div>
@@ -680,17 +628,17 @@
 
     </section>
 
-  </div><!-- /app -->
+  </div>
 
   <!-- Bottom Navigation -->
   <nav class="bottom-nav">
     <button class="nav-btn active" id="nav-dashboard">
-      <span class="nav-icon"><i data-lucide="layout-dashboard"></i></span>
-      <span data-i18n="nav_dashboard">Dashboard</span>
+      <i data-lucide="sliders-horizontal"></i>
+      <span data-i18n="nav_dashboard">Управление</span>
     </button>
     <button class="nav-btn" id="nav-composer">
-      <span class="nav-icon"><i data-lucide="edit-3"></i></span>
-      <span data-i18n="nav_composer">Composer</span>
+      <i data-lucide="edit-3"></i>
+      <span data-i18n="nav_composer">Постинг</span>
     </button>
   </nav>
 

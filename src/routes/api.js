@@ -27,6 +27,8 @@ function createApiRouter({ config, state, posts, bot }) {
         openai: config.openAiModel,
         ollama: config.ollamaModel
       },
+      geminiPostModel: config.geminiPostModel,
+      geminiPostThinkingLevel: config.geminiPostThinkingLevel,
       maxReplyChars: config.maxReplyChars,
       threadCooldownMs: config.threadCooldownMs,
       usage: state.usage,
@@ -46,7 +48,9 @@ function createApiRouter({ config, state, posts, bot }) {
       const { 
         autoReplyEnabled, 
         llmProvider, 
-        activeLlmModel, 
+        activeLlmModel,
+        geminiPostModel,
+        geminiPostThinkingLevel,
         maxReplyChars, 
         threadCooldownMs 
       } = req.body || {};
@@ -98,6 +102,27 @@ function createApiRouter({ config, state, posts, bot }) {
         }
       }
 
+      if (geminiPostModel !== undefined) {
+        if (typeof geminiPostModel !== "string" || !geminiPostModel.trim()) {
+          return res.status(400).json({ error: "Invalid geminiPostModel" });
+        }
+        const trimmedPostModel = geminiPostModel.trim();
+        state.geminiPostModel = trimmedPostModel;
+        config.geminiPostModel = trimmedPostModel;
+      }
+
+      if (geminiPostThinkingLevel !== undefined) {
+        const allowedLevels = new Set(["", "minimal", "low", "medium", "high", "xhigh"]);
+        const normalizedLevel = typeof geminiPostThinkingLevel === "string"
+          ? geminiPostThinkingLevel.trim().toLowerCase()
+          : "";
+        if (!allowedLevels.has(normalizedLevel)) {
+          return res.status(400).json({ error: "Invalid geminiPostThinkingLevel" });
+        }
+        state.geminiPostThinkingLevel = normalizedLevel;
+        config.geminiPostThinkingLevel = normalizedLevel;
+      }
+
       if (maxReplyChars !== undefined) {
         const num = Number(maxReplyChars);
         if (Number.isInteger(num) && num > 0) {
@@ -124,6 +149,8 @@ function createApiRouter({ config, state, posts, bot }) {
           autoReplyEnabled: state.autoReplyEnabled,
           llmProvider: config.llmProvider,
           activeLlmModel: config.activeLlmModel,
+          geminiPostModel: config.geminiPostModel,
+          geminiPostThinkingLevel: config.geminiPostThinkingLevel,
           maxReplyChars: config.maxReplyChars,
           threadCooldownMs: config.threadCooldownMs
         }

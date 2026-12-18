@@ -22,154 +22,192 @@ if (tg) {
 // ── i18n Dictionary ──────────────────────────────────────────────
 const APP_TRANSLATIONS = {
   en: {
-    app_title: 'Dump Assistant — Admin Panel',
+    app_title: 'Dump Assistant — Admin',
     user_status_loading: 'Loading...',
-    user_status_admin: 'Administrator',
+    user_status_admin: 'Admin',
     user_status_tg_app: 'Telegram Mini App',
-    user_status_browser: 'Browser Mode',
-    user_name_browser: 'Admin Panel',
+    user_status_browser: 'Browser mode',
+    user_name_browser: 'Dump Assistant',
     channel_connected: 'Channel: ···',
-    channel_not_connected: 'Channel not connected',
-    stat_requests: 'AI Requests',
-    stat_requests_unit: 'req',
+    channel_not_connected: 'No channel connected',
+    status_online: 'Online',
+    stat_requests: 'Requests',
+    stat_requests_unit: '',
     stat_tokens: 'Tokens',
-    sec_bot_mode: 'Bot Mode',
     toggle_autoreply_title: 'Auto-replies',
-    toggle_autoreply_desc: 'Reply to posts and comments',
-    sec_ai_settings: 'AI Settings',
+    toggle_autoreply_desc: 'Replies in channel comments',
+    sec_ai_settings: 'Models & limits',
     field_provider: 'Provider',
-    field_model: 'Model',
-    field_max_chars: 'Max Characters',
+    field_model: 'Chat & comments model',
+    field_post_model: 'Posts & articles model',
+    field_thinking_level: 'Thinking level',
+    field_max_chars: 'Max characters',
     field_cooldown: 'Cooldown (sec)',
-    btn_save_settings: 'Save Settings',
+    btn_save_settings: 'Save',
     btn_saving: 'Saving...',
-    toast_settings_saved: 'Settings saved!',
-    sec_post_from_link: 'Post from Link',
-    btn_generate_link: 'AI',
-    sec_post_editor: 'Post Editor',
-    placeholder_post_draft: 'Write post text...',
+    toast_settings_saved: 'Saved',
+    sec_post_from_link: 'Post from link',
+    btn_generate_link: 'Draft',
+    sec_post_editor: 'Editor',
+    placeholder_post_draft: 'Post text...',
     placeholder_post_url: 'https://example.com/article',
-    placeholder_custom_model: 'Enter model name...',
-    btn_reformat: 'AI Style',
+    placeholder_custom_model: 'Enter model ID...',
+    btn_reformat: 'Format',
     btn_reformatting: 'Formatting...',
-    toast_reformatted: 'Formatted!',
+    toast_reformatted: 'Formatted',
     btn_preview: 'Preview',
-    label_telegram_preview: 'Telegram Preview',
-    btn_publish: 'Publish to Channel',
+    label_telegram_preview: 'Preview',
+    btn_publish: 'Publish',
     btn_publishing: 'Publishing...',
-    toast_published: 'Published! 🎉',
+    toast_published: 'Published',
     confirm_publish: 'Publish this post to the channel now?',
     toast_post_empty: 'Post text is empty',
     toast_enter_url: 'Enter a link',
     toast_write_draft: 'Write a draft first',
-    toast_post_generated: 'Post generated!',
-    nav_dashboard: 'Dashboard',
+    toast_post_generated: 'Draft ready',
+    nav_dashboard: 'Settings',
     nav_composer: 'Composer',
-    provider_gemini: '🟣 Google Gemini',
-    provider_openai: '🟢 OpenAI / Grok / OpenRouter',
-    provider_ollama: '🔵 Ollama (Local)'
+    provider_gemini: 'Google Gemini',
+    provider_openai: 'OpenAI / xAI / OpenRouter',
+    provider_ollama: 'Ollama (local)',
+    thinking_default: 'Model default',
+    thinking_minimal: 'minimal — fastest',
+    thinking_low: 'low',
+    thinking_medium: 'medium — balanced',
+    thinking_high: 'high — max quality',
+    thinking_xhigh: 'xhigh'
   },
   ru: {
-    app_title: 'Dump Assistant — Панель управления',
+    app_title: 'Dump Assistant — Управление',
     user_status_loading: 'Загрузка...',
     user_status_admin: 'Администратор',
     user_status_tg_app: 'Telegram Mini App',
-    user_status_browser: 'Браузерный режим',
-    user_name_browser: 'Панель управления',
+    user_status_browser: 'Браузер',
+    user_name_browser: 'Dump Assistant',
     channel_connected: 'Канал: ···',
     channel_not_connected: 'Канал не подключён',
-    stat_requests: 'Запросы ИИ',
-    stat_requests_unit: 'раз',
+    status_online: 'Online',
+    stat_requests: 'Запросы',
+    stat_requests_unit: '',
     stat_tokens: 'Токены',
-    sec_bot_mode: 'Режим бота',
     toggle_autoreply_title: 'Автоответы',
-    toggle_autoreply_desc: 'Отвечать на посты и комментарии',
-    sec_ai_settings: 'Настройки ИИ',
+    toggle_autoreply_desc: 'Ответы в комментариях под постами',
+    sec_ai_settings: 'Модели и лимиты',
     field_provider: 'Провайдер',
-    field_model: 'Модель',
-    field_max_chars: 'Макс. символов',
+    field_model: 'Модель для чата и комментариев',
+    field_post_model: 'Модель для постов и статей',
+    field_thinking_level: 'Thinking level',
+    field_max_chars: 'Лимит символов',
     field_cooldown: 'Кулдаун (сек)',
-    btn_save_settings: 'Сохранить настройки',
+    btn_save_settings: 'Сохранить',
     btn_saving: 'Сохраняю...',
-    toast_settings_saved: 'Настройки сохранены!',
+    toast_settings_saved: 'Сохранено',
     sec_post_from_link: 'Пост из ссылки',
-    btn_generate_link: 'ИИ',
-    sec_post_editor: 'Редактор поста',
-    placeholder_post_draft: 'Напишите текст поста...',
+    btn_generate_link: 'Собрать',
+    sec_post_editor: 'Редактор',
+    placeholder_post_draft: 'Текст поста...',
     placeholder_post_url: 'https://example.com/article',
-    placeholder_custom_model: 'Введите название модели...',
-    btn_reformat: 'ИИ-стиль',
+    placeholder_custom_model: 'Введите ID модели...',
+    btn_reformat: 'Разметить',
     btn_reformatting: 'Форматирую...',
-    toast_reformatted: 'Отформатировано!',
+    toast_reformatted: 'Готово',
     btn_preview: 'Превью',
-    label_telegram_preview: 'Вид в Telegram',
-    btn_publish: 'Опубликовать в канал',
+    label_telegram_preview: 'Предпросмотр',
+    btn_publish: 'Опубликовать',
     btn_publishing: 'Публикую...',
-    toast_published: 'Опубликовано! 🎉',
+    toast_published: 'Опубликовано',
     confirm_publish: 'Опубликовать этот пост в канал прямо сейчас?',
     toast_post_empty: 'Текст поста пуст',
     toast_enter_url: 'Введите ссылку',
-    toast_write_draft: 'Напишите черновик',
-    toast_post_generated: 'Пост сгенерирован!',
+    toast_write_draft: 'Сначала напишите черновик',
+    toast_post_generated: 'Черновик готов',
     nav_dashboard: 'Управление',
     nav_composer: 'Постинг',
-    provider_gemini: '🟣 Google Gemini',
-    provider_openai: '🟢 OpenAI / Grok / OpenRouter',
-    provider_ollama: '🔵 Ollama (локально)'
+    provider_gemini: 'Google Gemini',
+    provider_openai: 'OpenAI / xAI / OpenRouter',
+    provider_ollama: 'Ollama (локально)',
+    thinking_default: 'По умолчанию модели',
+    thinking_minimal: 'minimal — быстрее всего',
+    thinking_low: 'low',
+    thinking_medium: 'medium — баланс',
+    thinking_high: 'high — максимум качества',
+    thinking_xhigh: 'xhigh'
   }
 };
 
-let currentAppLang = localStorage.getItem('app_lang') || 'en';
+let currentAppLang = localStorage.getItem('app_lang') || 'ru';
+
+const GEMINI_CHAT_PRESETS = {
+  en: [
+    { value: 'gemini-3.5-flash-lite', label: 'gemini-3.5-flash-lite (fast)' },
+    { value: 'gemini-flash-lite-latest', label: 'gemini-flash-lite-latest' },
+    { value: 'gemini-3.8-flash', label: 'gemini-3.8-flash' },
+    { value: 'gemini-helium', label: 'gemini-helium' },
+    { value: '__custom__', label: 'Custom model ID...' }
+  ],
+  ru: [
+    { value: 'gemini-3.5-flash-lite', label: 'gemini-3.5-flash-lite (быстрая)' },
+    { value: 'gemini-flash-lite-latest', label: 'gemini-flash-lite-latest' },
+    { value: 'gemini-3.8-flash', label: 'gemini-3.8-flash' },
+    { value: 'gemini-helium', label: 'gemini-helium' },
+    { value: '__custom__', label: 'Свой ID модели...' }
+  ]
+};
+
+const GEMINI_POST_PRESETS = {
+  en: [
+    { value: 'gemini-helium', label: 'gemini-helium (recommended)' },
+    { value: 'gemini-4-hydrogen', label: 'gemini-4-hydrogen' },
+    { value: 'gemini-4-neon', label: 'gemini-4-neon' },
+    { value: 'gemini-4-carbon', label: 'gemini-4-carbon' },
+    { value: 'gemini-3.8-flash', label: 'gemini-3.8-flash' },
+    { value: '__custom__', label: 'Custom model ID...' }
+  ],
+  ru: [
+    { value: 'gemini-helium', label: 'gemini-helium (рекомендуется)' },
+    { value: 'gemini-4-hydrogen', label: 'gemini-4-hydrogen' },
+    { value: 'gemini-4-neon', label: 'gemini-4-neon' },
+    { value: 'gemini-4-carbon', label: 'gemini-4-carbon' },
+    { value: 'gemini-3.8-flash', label: 'gemini-3.8-flash' },
+    { value: '__custom__', label: 'Свой ID модели...' }
+  ]
+};
 
 const MODEL_PRESETS = {
   en: {
-    gemini: [
-      { value: 'gemini-flash-lite-latest', label: 'gemini-flash-lite-latest (Default / Fast)' },
-      { value: 'gemini-2.5-flash', label: 'gemini-2.5-flash' },
-      { value: 'gemini-2.5-pro', label: 'gemini-2.5-pro (High Accuracy)' },
-      { value: '__custom__', label: '✏️ Custom Model...' }
-    ],
+    gemini: GEMINI_CHAT_PRESETS.en,
     openai: [
-      { value: 'gpt-4o-mini', label: 'gpt-4o-mini (OpenAI Fast)' },
-      { value: 'gpt-4o', label: 'gpt-4o (OpenAI Flagship)' },
-      { value: 'o3-mini', label: 'o3-mini (OpenAI Reasoning)' },
-      { value: 'grok-3-mini', label: 'grok-3-mini (xAI Grok Mini)' },
-      { value: 'grok-3', label: 'grok-3 (xAI Grok Flagship)' },
-      { value: 'deepseek/deepseek-r1:free', label: 'deepseek/deepseek-r1:free (OpenRouter Free R1)' },
-      { value: 'meta-llama/llama-3.3-70b-instruct:free', label: 'meta-llama/llama-3.3-70b-instruct:free (OpenRouter Llama 3.3)' },
-      { value: '__custom__', label: '✏️ Custom Model...' }
+      { value: 'gpt-4.1-mini', label: 'gpt-4.1-mini' },
+      { value: 'gpt-4.1', label: 'gpt-4.1' },
+      { value: 'gpt-4o-mini', label: 'gpt-4o-mini' },
+      { value: 'grok-3-mini', label: 'grok-3-mini (xAI)' },
+      { value: 'deepseek/deepseek-r1:free', label: 'deepseek-r1:free (OpenRouter)' },
+      { value: '__custom__', label: 'Custom model ID...' }
     ],
     ollama: [
-      { value: 'qwen2.5:3b-instruct', label: 'qwen2.5:3b-instruct (Standard)' },
+      { value: 'qwen2.5:3b-instruct', label: 'qwen2.5:3b-instruct' },
       { value: 'qwen2.5:7b-instruct', label: 'qwen2.5:7b-instruct' },
       { value: 'llama3.2:3b', label: 'llama3.2:3b' },
-      { value: 'deepseek-r1:1.5b', label: 'deepseek-r1:1.5b (Local R1)' },
-      { value: '__custom__', label: '✏️ Custom Model...' }
+      { value: 'deepseek-r1:1.5b', label: 'deepseek-r1:1.5b' },
+      { value: '__custom__', label: 'Custom model ID...' }
     ]
   },
   ru: {
-    gemini: [
-      { value: 'gemini-flash-lite-latest', label: 'gemini-flash-lite-latest (По умолчанию / Быстрая)' },
-      { value: 'gemini-2.5-flash', label: 'gemini-2.5-flash' },
-      { value: 'gemini-2.5-pro', label: 'gemini-2.5-pro (Высокая точность)' },
-      { value: '__custom__', label: '✏️ Свой вариант...' }
-    ],
+    gemini: GEMINI_CHAT_PRESETS.ru,
     openai: [
-      { value: 'gpt-4o-mini', label: 'gpt-4o-mini (OpenAI Быстрая)' },
-      { value: 'gpt-4o', label: 'gpt-4o (OpenAI Флагман)' },
-      { value: 'o3-mini', label: 'o3-mini (OpenAI Рассуждения)' },
-      { value: 'grok-3-mini', label: 'grok-3-mini (xAI Grok Mini)' },
-      { value: 'grok-3', label: 'grok-3 (xAI Grok Flagship)' },
-      { value: 'deepseek/deepseek-r1:free', label: 'deepseek/deepseek-r1:free (OpenRouter Free R1)' },
-      { value: 'meta-llama/llama-3.3-70b-instruct:free', label: 'meta-llama/llama-3.3-70b-instruct:free (OpenRouter Llama 3.3)' },
-      { value: '__custom__', label: '✏️ Свой вариант...' }
+      { value: 'gpt-4.1-mini', label: 'gpt-4.1-mini' },
+      { value: 'gpt-4.1', label: 'gpt-4.1' },
+      { value: 'gpt-4o-mini', label: 'gpt-4o-mini' },
+      { value: 'grok-3-mini', label: 'grok-3-mini (xAI)' },
+      { value: 'deepseek/deepseek-r1:free', label: 'deepseek-r1:free (OpenRouter)' },
+      { value: '__custom__', label: 'Свой ID модели...' }
     ],
     ollama: [
-      { value: 'qwen2.5:3b-instruct', label: 'qwen2.5:3b-instruct (Стандарт)' },
+      { value: 'qwen2.5:3b-instruct', label: 'qwen2.5:3b-instruct' },
       { value: 'qwen2.5:7b-instruct', label: 'qwen2.5:7b-instruct' },
       { value: 'llama3.2:3b', label: 'llama3.2:3b' },
-      { value: 'deepseek-r1:1.5b', label: 'deepseek-r1:1.5b (Локальный R1)' },
-      { value: '__custom__', label: '✏️ Свой вариант...' }
+      { value: 'deepseek-r1:1.5b', label: 'deepseek-r1:1.5b' },
+      { value: '__custom__', label: 'Свой ID модели...' }
     ]
   }
 };
@@ -178,32 +216,98 @@ function t(key) {
   return APP_TRANSLATIONS[currentAppLang]?.[key] || APP_TRANSLATIONS.en[key] || key;
 }
 
+// ── API ───────────────────────────────────────────────────────────
+const API_BASE = '/api';
+
+let providerModels = {
+  gemini: 'gemini-3.5-flash-lite',
+  openai: 'gpt-4.1-mini',
+  ollama: 'qwen2.5:3b-instruct'
+};
+
+function renderPresetSelect(selectEl, customInputEl, presets, currentValue) {
+  if (!selectEl) return;
+  selectEl.innerHTML = '';
+  let isPreset = false;
+
+  presets.forEach((item) => {
+    const opt = document.createElement('option');
+    opt.value = item.value;
+    opt.textContent = item.label;
+    selectEl.appendChild(opt);
+    if (item.value === currentValue) isPreset = true;
+  });
+
+  if (isPreset) {
+    selectEl.value = currentValue;
+    if (customInputEl) {
+      customInputEl.style.display = 'none';
+      customInputEl.value = '';
+    }
+  } else if (currentValue) {
+    selectEl.value = '__custom__';
+    if (customInputEl) {
+      customInputEl.style.display = 'block';
+      customInputEl.value = currentValue;
+    }
+  } else {
+    selectEl.value = presets[0]?.value || '';
+    if (customInputEl) {
+      customInputEl.style.display = 'none';
+      customInputEl.value = '';
+    }
+  }
+}
+
+function renderModelDropdown(provider, currentModelValue) {
+  const presetsByLang = MODEL_PRESETS[currentAppLang] || MODEL_PRESETS.ru;
+  renderPresetSelect(elSelectModel, elInputModelCustom, presetsByLang[provider] || [], currentModelValue);
+  if (elGeminiPostSettings) {
+    elGeminiPostSettings.style.display = provider === 'gemini' ? 'block' : 'none';
+  }
+}
+
+function renderPostModelDropdown(currentPostModelValue) {
+  const presets = GEMINI_POST_PRESETS[currentAppLang] || GEMINI_POST_PRESETS.ru;
+  renderPresetSelect(elSelectPostModel, elInputPostModelCustom, presets, currentPostModelValue);
+}
+
+function getSelectValue(selectEl, customInputEl) {
+  if (!selectEl) return '';
+  if (selectEl.value === '__custom__') {
+    return customInputEl ? customInputEl.value.trim() : '';
+  }
+  return selectEl.value;
+}
+
+function getActiveModelValue() {
+  return getSelectValue(elSelectModel, elInputModelCustom);
+}
+
+function getActivePostModelValue() {
+  return getSelectValue(elSelectPostModel, elInputPostModelCustom);
+}
+
 function applyAppTranslations() {
-  const dict = APP_TRANSLATIONS[currentAppLang] || APP_TRANSLATIONS.en;
-  
+  const dict = APP_TRANSLATIONS[currentAppLang] || APP_TRANSLATIONS.ru;
+
   document.querySelectorAll('[data-i18n]').forEach((el) => {
     const key = el.getAttribute('data-i18n');
-    if (dict[key]) {
-      el.textContent = dict[key];
-    }
+    if (dict[key] !== undefined) el.textContent = dict[key];
   });
 
   document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
     const key = el.getAttribute('data-i18n-placeholder');
-    if (dict[key]) {
-      el.placeholder = dict[key];
-    }
+    if (dict[key]) el.placeholder = dict[key];
   });
 
-  const langBtn = document.getElementById('app-lang-toggle');
-  if (langBtn) {
-    langBtn.textContent = currentAppLang === 'en' ? 'RU' : 'EN';
+  if (elAppLangToggle) {
+    elAppLangToggle.textContent = currentAppLang === 'en' ? 'RU' : 'EN';
   }
 
   document.title = t('app_title');
   document.documentElement.lang = currentAppLang;
 
-  // Update provider select options
   if (elSelectProvider) {
     const geminiOpt = elSelectProvider.querySelector('option[value="gemini"]');
     const openaiOpt = elSelectProvider.querySelector('option[value="openai"]');
@@ -213,69 +317,25 @@ function applyAppTranslations() {
     if (ollamaOpt) ollamaOpt.textContent = t('provider_ollama');
   }
 
-  // Refresh model dropdown with translated labels
+  if (elSelectThinkingLevel) {
+    const map = {
+      '': 'thinking_default',
+      minimal: 'thinking_minimal',
+      low: 'thinking_low',
+      medium: 'thinking_medium',
+      high: 'thinking_high',
+      xhigh: 'thinking_xhigh'
+    };
+    Array.from(elSelectThinkingLevel.options).forEach((opt) => {
+      if (map[opt.value]) opt.textContent = t(map[opt.value]);
+    });
+  }
+
   if (elSelectProvider) {
-    const curModel = getActiveModelValue();
-    renderModelDropdown(elSelectProvider.value, curModel);
+    renderModelDropdown(elSelectProvider.value, getActiveModelValue());
   }
-
+  renderPostModelDropdown(getActivePostModelValue() || 'gemini-helium');
   initUserInfo();
-}
-
-// ── API ───────────────────────────────────────────────────────────
-const API_BASE = '/api';
-
-let providerModels = {
-  gemini: 'gemini-flash-lite-latest',
-  openai: 'gpt-4o-mini',
-  ollama: 'qwen2.5:3b-instruct'
-};
-
-function renderModelDropdown(provider, currentModelValue) {
-  if (!elSelectModel) return;
-  elSelectModel.innerHTML = '';
-
-  const presetsByLang = MODEL_PRESETS[currentAppLang] || MODEL_PRESETS.en;
-  const presets = presetsByLang[provider] || [];
-  let isPreset = false;
-
-  presets.forEach((item) => {
-    const opt = document.createElement('option');
-    opt.value = item.value;
-    opt.textContent = item.label;
-    elSelectModel.appendChild(opt);
-    if (item.value === currentModelValue) {
-      isPreset = true;
-    }
-  });
-
-  if (isPreset) {
-    elSelectModel.value = currentModelValue;
-    if (elInputModelCustom) {
-      elInputModelCustom.style.display = 'none';
-      elInputModelCustom.value = '';
-    }
-  } else if (currentModelValue) {
-    elSelectModel.value = '__custom__';
-    if (elInputModelCustom) {
-      elInputModelCustom.style.display = 'block';
-      elInputModelCustom.value = currentModelValue;
-    }
-  } else {
-    elSelectModel.value = presets[0]?.value || '';
-    if (elInputModelCustom) {
-      elInputModelCustom.style.display = 'none';
-      elInputModelCustom.value = '';
-    }
-  }
-}
-
-function getActiveModelValue() {
-  if (!elSelectModel) return '';
-  if (elSelectModel.value === '__custom__') {
-    return elInputModelCustom ? elInputModelCustom.value.trim() : '';
-  }
-  return elSelectModel.value;
 }
 
 async function apiRequest(path, options = {}) {
@@ -310,13 +370,17 @@ const elStatRequests = document.getElementById('stat-requests');
 const elStatTokens   = document.getElementById('stat-tokens');
 const elStatTokensUnit = document.getElementById('stat-tokens-unit');
 
-const elToggleAutoReply = document.getElementById('toggle-autoreply');
-const elSelectProvider  = document.getElementById('select-provider');
-const elSelectModel     = document.getElementById('select-model');
-const elInputModelCustom= document.getElementById('input-model-custom');
-const elInputMaxChars   = document.getElementById('input-max-chars');
-const elInputCooldown   = document.getElementById('input-cooldown');
-const elBtnSaveSettings = document.getElementById('btn-save-settings');
+const elToggleAutoReply     = document.getElementById('toggle-autoreply');
+const elSelectProvider      = document.getElementById('select-provider');
+const elSelectModel         = document.getElementById('select-model');
+const elInputModelCustom    = document.getElementById('input-model-custom');
+const elGeminiPostSettings  = document.getElementById('gemini-post-settings');
+const elSelectPostModel     = document.getElementById('select-post-model');
+const elInputPostModelCustom= document.getElementById('input-post-model-custom');
+const elSelectThinkingLevel = document.getElementById('select-thinking-level');
+const elInputMaxChars       = document.getElementById('input-max-chars');
+const elInputCooldown       = document.getElementById('input-cooldown');
+const elBtnSaveSettings     = document.getElementById('btn-save-settings');
 
 const elInputPostUrl   = document.getElementById('input-post-url');
 const elBtnGenerateLink= document.getElementById('btn-generate-link');
@@ -345,7 +409,7 @@ function showToast(text, type = 'info') {
   if (toastTimer) clearTimeout(toastTimer);
   toastTimer = setTimeout(() => {
     elToast.classList.remove('show');
-  }, 3000);
+  }, 2800);
 
   if (tg?.HapticFeedback) {
     if (type === 'success') tg.HapticFeedback.notificationOccurred('success');
@@ -368,11 +432,11 @@ function initUserInfo() {
   } else if (tgNow) {
     elUserName.textContent = t('user_status_admin');
     elUserStatus.textContent = t('user_status_tg_app');
-    elUserAvatar.textContent = '👤';
+    elUserAvatar.textContent = 'A';
   } else {
     elUserName.textContent = t('user_name_browser');
     elUserStatus.textContent = t('user_status_browser');
-    elUserAvatar.textContent = '🛡';
+    elUserAvatar.textContent = 'D';
   }
 }
 
@@ -381,7 +445,6 @@ async function loadStatus() {
   try {
     const data = await apiRequest('/status');
 
-    // Stats
     const requests = data.usage?.requests ?? 0;
     const totalTokens = data.usage?.totalTokens ?? 0;
 
@@ -395,7 +458,6 @@ async function loadStatus() {
       elStatTokensUnit.textContent = '';
     }
 
-    // Settings form
     elToggleAutoReply.checked = Boolean(data.autoReplyEnabled);
     elSelectProvider.value    = data.llmProvider || 'gemini';
 
@@ -405,10 +467,14 @@ async function loadStatus() {
     const currentModel = data.activeLlmModel || providerModels[elSelectProvider.value];
     renderModelDropdown(elSelectProvider.value, currentModel);
 
-    elInputMaxChars.value     = data.maxReplyChars ?? '';
-    elInputCooldown.value     = data.threadCooldownMs !== undefined ? Math.round(data.threadCooldownMs / 1000) : '';
+    renderPostModelDropdown(data.geminiPostModel || 'gemini-helium');
+    if (elSelectThinkingLevel) {
+      elSelectThinkingLevel.value = data.geminiPostThinkingLevel || '';
+    }
 
-    // Header updates
+    elInputMaxChars.value = data.maxReplyChars ?? '';
+    elInputCooldown.value = data.threadCooldownMs !== undefined ? Math.round(data.threadCooldownMs / 1000) : '';
+
     const tgNow = getTg();
     if (!tgNow?.initDataUnsafe?.user && data.user) {
       const u = data.user;
@@ -418,7 +484,6 @@ async function loadStatus() {
       }
     }
 
-    // Channel status
     const channelSuffix = data.hasChannel
       ? `${t('channel_connected')}${String(data.channelChatId).slice(-4)}`
       : t('channel_not_connected');
@@ -427,7 +492,6 @@ async function loadStatus() {
     if (!currentStatus.startsWith('@') && !currentStatus.startsWith('ID:')) {
       elUserStatus.textContent = channelSuffix;
     }
-
   } catch (err) {
     // Handled inside apiRequest
   }
@@ -444,6 +508,12 @@ async function saveSettings() {
     threadCooldownMs: Number(elInputCooldown.value) * 1000
   };
 
+  if (elSelectProvider.value === 'gemini') {
+    const postModelVal = getActivePostModelValue();
+    if (postModelVal) payload.geminiPostModel = postModelVal;
+    if (elSelectThinkingLevel) payload.geminiPostThinkingLevel = elSelectThinkingLevel.value;
+  }
+
   setLoading(elBtnSaveSettings, true, t('btn_saving'));
 
   try {
@@ -456,7 +526,7 @@ async function saveSettings() {
       providerModels[elSelectProvider.value] = modelVal;
     }
   } finally {
-    setLoading(elBtnSaveSettings, false, t('btn_save_settings'), 'save');
+    setLoading(elBtnSaveSettings, false, t('btn_save_settings'), 'check');
   }
 }
 
@@ -479,7 +549,7 @@ async function generatePostFromLink() {
       loadStatus();
     }
   } finally {
-    setLoading(elBtnGenerateLink, false, t('btn_generate_link'), 'wand-sparkles');
+    setLoading(elBtnGenerateLink, false, t('btn_generate_link'), 'arrow-right');
   }
 }
 
@@ -502,7 +572,7 @@ async function reformatPost() {
       loadStatus();
     }
   } finally {
-    setLoading(elBtnReformat, false, t('btn_reformat'), 'wand-2');
+    setLoading(elBtnReformat, false, t('btn_reformat'), 'align-left');
   }
 }
 
@@ -553,7 +623,6 @@ function markdownToHtml(md) {
   html = html.replace(/^###\s+(.+)$/gm, '<strong>$1</strong>');
   html = html.replace(/^##\s+(.+)$/gm, '<strong>$1</strong>');
   html = html.replace(/^#\s+(.+)$/gm, '<strong>$1</strong>');
-  // Parse links before italic/bold underscore rules so underscores in URLs are not mangled
   const links = [];
   html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (match, text, url) => {
     const trimmedUrl = url.trim();
@@ -574,7 +643,7 @@ function markdownToHtml(md) {
   html = html.replace(/__([^_]+)__/g, '<b>$1</b>');
   html = html.replace(/\*([^*]+)\*/g, '<i>$1</i>');
   html = html.replace(/_([^_]+)_/g, '<i>$1</i>');
-  html = html.replace(/`([^`]+)`/g, '<code style="background:rgba(0,0,0,0.3);border-radius:4px;padding:1px 5px;font-size:13px;">$1</code>');
+  html = html.replace(/`([^`]+)`/g, '<code style="background:rgba(0,0,0,0.3);border-radius:4px;padding:1px 5px;font-size:12.5px;">$1</code>');
   html = html.replace(/\u0000LINK_(\d+)\u0000/g, (_, idx) => links[Number(idx)] || '');
   html = html.replace(/^[*-]\s+(.+)$/gm, '• $1');
 
@@ -583,17 +652,11 @@ function markdownToHtml(md) {
 
 // ── Tabs ──────────────────────────────────────────────────────────
 function switchTab(tab) {
-  if (tab === 'dashboard') {
-    elSecDashboard.className = 'section active';
-    elSecComposer.className  = 'section';
-    elNavDashboard.className = 'nav-btn active';
-    elNavComposer.className  = 'nav-btn';
-  } else {
-    elSecComposer.className  = 'section active';
-    elSecDashboard.className = 'section';
-    elNavComposer.className  = 'nav-btn active';
-    elNavDashboard.className = 'nav-btn';
-  }
+  const isDash = tab === 'dashboard';
+  elSecDashboard.className = isDash ? 'section active' : 'section';
+  elSecComposer.className  = isDash ? 'section' : 'section active';
+  elNavDashboard.className = isDash ? 'nav-btn active' : 'nav-btn';
+  elNavComposer.className  = isDash ? 'nav-btn' : 'nav-btn active';
   if (tg?.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
 }
 
@@ -605,13 +668,24 @@ function setLoading(btn, isLoading, label, iconName) {
   } else {
     const iconHtml = iconName ? `<i data-lucide="${iconName}"></i> ` : '';
     btn.innerHTML = `${iconHtml}<span>${label}</span>`;
-    if (window.lucide) {
-      window.lucide.createIcons();
-    }
+    if (window.lucide) window.lucide.createIcons();
   }
 }
 
 // ── Events ────────────────────────────────────────────────────────
+function bindCustomModelToggle(selectEl, customInputEl) {
+  if (!selectEl) return;
+  selectEl.addEventListener('change', () => {
+    if (!customInputEl) return;
+    if (selectEl.value === '__custom__') {
+      customInputEl.style.display = 'block';
+      customInputEl.focus();
+    } else {
+      customInputEl.style.display = 'none';
+    }
+  });
+}
+
 elNavDashboard.addEventListener('click', () => switchTab('dashboard'));
 elNavComposer.addEventListener('click',  () => switchTab('composer'));
 elBtnSaveSettings.addEventListener('click', saveSettings);
@@ -621,20 +695,8 @@ elSelectProvider.addEventListener('change', () => {
   renderModelDropdown(selectedProvider, targetModel);
 });
 
-if (elSelectModel) {
-  elSelectModel.addEventListener('change', () => {
-    if (elSelectModel.value === '__custom__') {
-      if (elInputModelCustom) {
-        elInputModelCustom.style.display = 'block';
-        elInputModelCustom.focus();
-      }
-    } else {
-      if (elInputModelCustom) {
-        elInputModelCustom.style.display = 'none';
-      }
-    }
-  });
-}
+bindCustomModelToggle(elSelectModel, elInputModelCustom);
+bindCustomModelToggle(elSelectPostModel, elInputPostModelCustom);
 
 if (elAppLangToggle) {
   elAppLangToggle.addEventListener('click', () => {
