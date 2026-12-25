@@ -193,7 +193,7 @@ async function synthesizeSpeechWithGemini({ text, config, voice, styleInstructio
   const model = config?.geminiTtsModel || "gemini-3.8-flash-tts";
   const voiceName = voice || config?.geminiTtsVoice || "Orus";
   const baseUrl = (config?.geminiBaseUrl || "https://generativelanguage.googleapis.com/v1beta").replace(/\/$/, "");
-  const endpoint = `${baseUrl}/models/${model}:generateContent`;
+  const endpoint = `${baseUrl}/models/${encodeURIComponent(model)}:generateContent`;
   const style = (styleInstruction !== undefined ? styleInstruction : DEFAULT_TTS_STYLE_INSTRUCTION).trim();
   const prompt = style ? `${style}\n\n${text}` : text;
 
