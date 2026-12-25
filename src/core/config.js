@@ -23,7 +23,11 @@ function readBoolean(name, fallback) {
 }
 
 function readNumber(name, fallback) {
-  const value = Number(process.env[name]);
+  const raw = process.env[name];
+  if (raw === undefined || String(raw).trim() === "") {
+    return fallback;
+  }
+  const value = Number(raw);
   return Number.isFinite(value) ? value : fallback;
 }
 
@@ -42,7 +46,7 @@ module.exports = {
   llmProvider,
   // Gemini API
   geminiApiKey: process.env.GEMINI_API_KEY || "",
-  geminiModel: process.env.GEMINI_MODEL || "gemini-flash-lite-latest",
+  geminiModel: process.env.GEMINI_MODEL || "gemini-3.5-flash-lite",
   geminiPostModel: (process.env.GEMINI_POST_MODEL || "gemini-helium").trim(),
   geminiPostThinkingLevel: (process.env.GEMINI_POST_THINKING_LEVEL || "").trim().toLowerCase(),
   geminiImageModel: process.env.GEMINI_IMAGE_MODEL || "gemini-nano-banana-3",
@@ -66,7 +70,7 @@ module.exports = {
   ownerUserIds: parseIdList(process.env.OWNER_USER_IDS),
   channelChatId: process.env.CHANNEL_CHAT_ID || "",
   channelAbout: process.env.CHANNEL_ABOUT || "",
-  channelUsername: (process.env.CHANNEL_USERNAME || "dump_dump").replace(/^@/, "").trim(),
+  channelUsername: (process.env.CHANNEL_USERNAME || "").replace(/^@/, "").trim(),
   webAppUrl: (process.env.WEBAPP_URL || "").trim(),
   autoReplyEnabled: readBoolean("AUTO_REPLY_ENABLED", true),
   maxReplyChars: readNumber("MAX_REPLY_CHARS", 260),
@@ -107,7 +111,7 @@ function validateConfig() {
   
   if (!config.telegramBotToken) {
     errors.push("TELEGRAM_BOT_TOKEN обязателен");
-  } else if (!config.telegramBotToken.match(/^\d+:[a-zA-Z0-9_-]{35}$/)) {
+  } else if (!config.telegramBotToken.match(/^\d+:[a-zA-Z0-9_-]{30,64}$/)) {
     errors.push("TELEGRAM_BOT_TOKEN имеет неверный формат");
   }
   

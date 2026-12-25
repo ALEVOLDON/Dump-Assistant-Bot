@@ -37,7 +37,7 @@ if (process.env.SOCKS_PROXY) {
       agent: new SocksProxyAgent(process.env.SOCKS_PROXY),
     };
   } catch (e) {
-    console.warn("socks-proxy-agent not available, proceeding without proxy");
+    logger.warn("socks-proxy-agent not available, proceeding without proxy");
   }
 }
 
@@ -187,6 +187,9 @@ process.on("unhandledRejection", (reason, promise) => {
   logger.error("❌ Unhandled Rejection at:", promise, "reason:", reason);
 });
 
+// Start HTTP API server early so health-checks and Mini App are available during startup
+httpServer = startServer({ config, state, posts, bot });
+
 bot.start({
   async onStart(botInfo) {
     logger.info(`✓ Bot started as @${botInfo.username}`);
@@ -202,6 +205,7 @@ bot.start({
       const adminCommands = [
         { command: "status", description: "Показать текущий статус и настройки бота" },
         { command: "post", description: "Опубликовать пост в канал" },
+        { command: "postlink", description: "Сгенерировать пост по ссылке или видео" },
         { command: "postaudio", description: "Опубликовать пост + аудиоверсия (Gemini TTS)" },
         { command: "tts", description: "Проверить озвучку текста в ЛС (без публикации)" },
         { command: "article", description: "Опубликовать статью на Telegraph (Instant View)" },
@@ -256,11 +260,11 @@ bot.start({
     } catch (error) {
       logger.error("❌ Ошибка при настройке команд Telegram:", error);
     }
-    
-    // Запуск HTTP API-сервера
-    httpServer = startServer({ config, state, posts, bot });
 
-    // Запуск планировщика отложенных публикаций
+    // Start scheduled post queue
     queueScheduler = startQueueScheduler({ bot, config, publishToChannel });
   }
+}).catch((error) => {
+  logger.error(`❌ Fatal error starting Telegram bot: ${error.message || error}`);
+  gracefulShutdown(1);
 });

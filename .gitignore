@@ -22,6 +22,8 @@ agent-tools/
 terminals/
 test/temp-*.json
 scratch/
+.kilo/
+.qodo/
 
 
 # Local launch scripts

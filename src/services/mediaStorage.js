@@ -1,4 +1,5 @@
 const fs = require("fs");
+const https = require("https");
 const path = require("path");
 const crypto = require("crypto");
 const { logger } = require("../core/logger");
@@ -47,15 +48,44 @@ function buildPublicMediaUrl(config, storedRelativePath) {
   return `${base}/${normalized}`;
 }
 
+function downloadViaHttpsAgent(downloadUrl, agent, timeoutMs = 30000) {
+  return new Promise((resolve, reject) => {
+    const req = https.get(downloadUrl, { agent, timeout: timeoutMs }, (res) => {
+      if (res.statusCode < 200 || res.statusCode >= 300) {
+        res.resume();
+        reject(new Error(`${res.statusCode} ${res.statusMessage || ""}`.trim()));
+        return;
+      }
+      const chunks = [];
+      res.on("data", (chunk) => chunks.push(chunk));
+      res.on("end", () => resolve(Buffer.concat(chunks)));
+      res.on("error", reject);
+    });
+    req.on("timeout", () => req.destroy(new Error(`Timeout after ${timeoutMs}ms`)));
+    req.on("error", reject);
+  });
+}
+
 async function downloadTelegramFile(bot, config, mediaFileId) {
   const file = await bot.api.getFile(mediaFileId);
   const downloadUrl = `https://api.telegram.org/file/bot${config.telegramBotToken}/${file.file_path}`;
+  const redact = (msg) => String(msg || "").replaceAll(config.telegramBotToken, "[REDACTED]");
+
+  if (process.env.SOCKS_PROXY) {
+    try {
+      const { SocksProxyAgent } = require("socks-proxy-agent");
+      const agent = new SocksProxyAgent(process.env.SOCKS_PROXY);
+      return await downloadViaHttpsAgent(downloadUrl, agent, 30000);
+    } catch (err) {
+      throw new Error(`Failed to download file from Telegram: ${redact(err.message || err)}`);
+    }
+  }
+
   let downloadResponse;
   try {
     downloadResponse = await fetch(downloadUrl, { signal: AbortSignal.timeout(30000) });
   } catch (err) {
-    const safeMsg = String(err.message || err).replaceAll(config.telegramBotToken, "[REDACTED]");
-    throw new Error(`Failed to download file from Telegram: ${safeMsg}`);
+    throw new Error(`Failed to download file from Telegram: ${redact(err.message || err)}`);
   }
   if (!downloadResponse.ok) {
     throw new Error(`Failed to download file from Telegram: ${downloadResponse.status} ${downloadResponse.statusText}`);

@@ -1,5 +1,6 @@
 const fs = require("fs");
 const path = require("path");
+const { logger } = require("./logger");
 
 const DEFAULT_STATE = {
   autoReplyEnabled: true,
@@ -47,7 +48,7 @@ function readState(filePath, defaults = {}) {
       relayTargets: isPlainObj(safeParsed.relayTargets) ? safeParsed.relayTargets : {}
     };
   } catch (error) {
-    console.error(`[State] Corrupted state file ${filePath} (${error.message}). Backing up and resetting.`);
+    logger.error(`[State] Corrupted state file ${filePath} (${error.message}). Backing up and resetting.`);
     try {
       fs.copyFileSync(filePath, `${filePath}.corrupt.${Date.now()}`);
     } catch {}
@@ -88,7 +89,7 @@ function scheduleStateWrite(filePath, state, delayMs = 500) {
     try {
       writeState(targetPath, targetState);
     } catch (err) {
-      console.error("[State] Failed to write state:", err.message);
+      logger.error("[State] Failed to write state:", err.message);
     }
   }, delayMs);
   if (typeof writeTimer.unref === "function") {

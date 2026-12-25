@@ -17,7 +17,7 @@ class PostCache {
         return JSON.parse(fs.readFileSync(this.filePath, "utf8"));
       }
     } catch (e) {
-      console.error("[PostCache] Load error:", e.message);
+      logger.error("[PostCache] Load error:", e.message);
     }
     return {};
   }
@@ -29,7 +29,7 @@ class PostCache {
       fs.renameSync(tmpPath, this.filePath);
     } catch (e) {
       try { fs.unlinkSync(tmpPath); } catch {}
-      console.error("[PostCache] Save error:", e.message);
+      logger.error("[PostCache] Save error:", e.message);
     }
   }
 
