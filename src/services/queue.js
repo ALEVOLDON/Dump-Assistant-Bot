@@ -256,6 +256,22 @@ async function publishQueuedItem(item, { bot, config, publishToChannel }) {
   return publishToChannel(bot, config, item.postText, null, customMedia, item.sourceUrl);
 }
 
+const inFlightQueueIds = new Set();
+
+function acquireQueueItemLock(id) {
+  if (!id || inFlightQueueIds.has(id)) return false;
+  inFlightQueueIds.add(id);
+  return true;
+}
+
+function releaseQueueItemLock(id) {
+  if (id) inFlightQueueIds.delete(id);
+}
+
+function isQueueItemLocked(id) {
+  return Boolean(id && inFlightQueueIds.has(id));
+}
+
 async function processDueQueueItems({ bot, config, queuePath, publishToChannel, now = new Date() }) {
   const effectiveQueuePath = queuePath || config?.queuePath;
   const items = readQueue(effectiveQueuePath);
@@ -266,13 +282,13 @@ async function processDueQueueItems({ bot, config, queuePath, publishToChannel, 
 
   let published = 0;
   let failed = 0;
-  const remaining = [...items];
 
   for (const item of due) {
-    // Re-read before acting so concurrent deletions or early publishes are respected
-    if (!readQueue(effectiveQueuePath).some((x) => x.id === item.id)) continue;
-
+    if (!acquireQueueItemLock(item.id)) continue;
     try {
+      // Re-read before acting so concurrent deletions or early publishes are respected
+      if (!readQueue(effectiveQueuePath).some((x) => x.id === item.id)) continue;
+
       const { postLink } = await publishQueuedItem(item, { bot, config, publishToChannel });
       cleanupItemMedia(item);
       const latest = readQueue(effectiveQueuePath).filter((x) => x.id !== item.id);
@@ -313,6 +329,8 @@ async function processDueQueueItems({ bot, config, queuePath, publishToChannel, 
         };
         writeQueue(effectiveQueuePath, latest);
       }
+    } finally {
+      releaseQueueItemLock(item.id);
     }
   }
 
@@ -365,5 +383,8 @@ module.exports = {
   clearQueue,
   publishQueuedItem,
   processDueQueueItems,
-  startQueueScheduler
+  startQueueScheduler,
+  acquireQueueItemLock,
+  releaseQueueItemLock,
+  isQueueItemLocked
 };

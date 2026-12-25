@@ -26,29 +26,37 @@ function extractUrls(text) {
 function stripHtml(html) {
   // Вытягиваем Title (обычный или OG)
   const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
-  const ogTitleMatch = html.match(/<meta[^>]*property=["']og:title["'][^>]*content=["']([\s\S]*?)["'][^>]*>/i);
-  const title = (ogTitleMatch?.[1] || titleMatch?.[1] || "").trim();
-
-  // Вытягиваем Meta Description
-  const descMatch = html.match(/<meta[^>]*name=["']description["'][^>]*content=["']([\s\S]*?)["'][^>]*>/i) ||
-                   html.match(/<meta[^>]*content=["']([\s\S]*?)["'][^>]*name=["']description["'][^>]*>/i) ||
-                   html.match(/<meta[^>]*property=["']og:description["'][^>]*content=["']([\s\S]*?)["'][^>]*>/i);
-  const description = (descMatch?.[1] || "").trim();
-
-  // Вытягиваем автора/канал (часто в itemprop="name" или og:site_name)
-  const authorMatch = html.match(/<meta[^>]*itemprop=["']name["'][^>]*content=["']([\s\S]*?)["'][^>]*>/i) ||
-                     html.match(/<meta[^>]*property=["']og:site_name["'][^>]*content=["']([\s\S]*?)["'][^>]*>/i);
-  const author = (authorMatch?.[1] || "").trim();
-
-  const cleanBody = html
-    .replace(/<script[\s\S]*?<\/script>/gi, " ")
-    .replace(/<style[\s\S]*?<\/style>/gi, " ")
-    .replace(/<!--[\s\S]*?-->/g, " ")
-    .replace(/<[^>]+>/g, " ")
+  const ogTitleMatch =
+    html.match(/<meta[^>]*property=["']og:title["'][^>]*content=["']([\s\S]*?)["'][^>]*>/i) ||
+    html.match(/<meta[^>]*content=["']([\s\S]*?)["'][^>]*property=["']og:title["'][^>]*>/i);
+  const decodeBasic = (s) => String(s || "")
     .replace(/&nbsp;/g, " ")
     .replace(/&amp;/g, "&")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'");
+  const title = decodeBasic(ogTitleMatch?.[1] || titleMatch?.[1] || "").trim();
+
+  // Вытягиваем Meta Description
+  const descMatch = html.match(/<meta[^>]*name=["']description["'][^>]*content=["']([\s\S]*?)["'][^>]*>/i) ||
+                   html.match(/<meta[^>]*content=["']([\s\S]*?)["'][^>]*name=["']description["'][^>]*>/i) ||
+                   html.match(/<meta[^>]*property=["']og:description["'][^>]*content=["']([\s\S]*?)["'][^>]*>/i) ||
+                   html.match(/<meta[^>]*content=["']([\s\S]*?)["'][^>]*property=["']og:description["'][^>]*>/i);
+  const description = decodeBasic(descMatch?.[1] || "").trim();
+
+  // Вытягиваем автора/канал (часто в itemprop="name" или og:site_name)
+  const authorMatch = html.match(/<meta[^>]*itemprop=["']name["'][^>]*content=["']([\s\S]*?)["'][^>]*>/i) ||
+                     html.match(/<meta[^>]*property=["']og:site_name["'][^>]*content=["']([\s\S]*?)["'][^>]*>/i);
+  const author = decodeBasic(authorMatch?.[1] || "").trim();
+
+  const cleanBody = decodeBasic(
+    html
+      .replace(/<script[\s\S]*?<\/script>/gi, " ")
+      .replace(/<style[\s\S]*?<\/style>/gi, " ")
+      .replace(/<!--[\s\S]*?-->/g, " ")
+      .replace(/<[^>]+>/g, " ")
+  )
     .replace(/\s{2,}/g, " ")
     .trim();
 
@@ -86,11 +94,13 @@ function normalizeIpv6(ip) {
 
 function isPrivateIpv6(ip) {
   const normalized = normalizeIpv6(ip);
-  const mappedIpv4 = normalized.match(/^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/);
+
+  // Dotted IPv4-mapped (::ffff:127.0.0.1), SIIT (::ffff:0:127.0.0.1), or IPv4-compatible (::127.0.0.1)
+  const mappedIpv4 = normalized.match(/^::(?:ffff:(?:0:)?)?(\d{1,3}(?:\.\d{1,3}){3})$/);
   if (mappedIpv4) return isPrivateIpv4(mappedIpv4[1]);
 
-  // Hex-encoded IPv4-mapped IPv6, e.g. ::ffff:7f00:1 or ::ffff:7f00:0001
-  const mappedHex = normalized.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+  // Hex-encoded IPv4-mapped (::ffff:7f00:1), SIIT (::ffff:0:7f00:1), or IPv4-compatible (::7f00:1)
+  const mappedHex = normalized.match(/^::(?:ffff:(?:0:)?)?([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
   if (mappedHex) {
     const hi = parseInt(mappedHex[1], 16);
     const lo = parseInt(mappedHex[2], 16);
@@ -101,8 +111,11 @@ function isPrivateIpv6(ip) {
   return (
     normalized === "::1" ||
     normalized === "::" ||
+    /^(?:0{1,4}:){7}0{0,3}[01]$/.test(normalized) ||
+    /^0?100::/.test(normalized) ||
     normalized.startsWith("64:ff9b:") ||
     /^fe[89ab][0-9a-f]?:/i.test(normalized) ||
+    /^fe[c-f][0-9a-f]:/i.test(normalized) ||
     normalized.startsWith("2001:db8:") ||
     normalized.startsWith("2002:") ||
     /^f[cd][0-9a-f]{2}:/i.test(normalized) ||
@@ -153,17 +166,18 @@ async function resolveSafeAddresses(hostname) {
       return [];
     }
 
-    return [...new Set(addresses.map(({ address }) => address))];
+    const unique = [...new Set(addresses.map(({ address }) => address))];
+    // Prefer IPv4 addresses first to avoid broken IPv6-first routes on IPv4-only hosts
+    return unique.sort((a, b) => (net.isIP(a) === 4 ? 0 : 1) - (net.isIP(b) === 4 ? 0 : 1));
   } catch {
     return [];
   }
 }
 
-function requestTextResponse(urlString, safeAddresses, signal) {
+function requestTextResponseSingle(urlString, selectedAddress, signal) {
   return new Promise((resolve, reject) => {
     const parsed = new URL(urlString);
     const client = parsed.protocol === "https:" ? https : http;
-    const selectedAddress = safeAddresses[0];
 
     const request = client.request({
       protocol: parsed.protocol,
@@ -213,7 +227,8 @@ function requestTextResponse(urlString, safeAddresses, signal) {
             buffer = zlib.brotliDecompressSync(buffer, { maxOutputLength: maxDecompressed });
           }
         } catch (decompressError) {
-          // Fallback to raw buffer if decompression fails
+          reject(new Error(`Decompression failed (${encoding}): ${decompressError.message}`));
+          return;
         }
 
         resolve({
@@ -228,6 +243,21 @@ function requestTextResponse(urlString, safeAddresses, signal) {
     request.on("error", reject);
     request.end();
   });
+}
+
+async function requestTextResponse(urlString, safeAddresses, signal) {
+  let lastError;
+  for (const addr of safeAddresses) {
+    try {
+      return await requestTextResponseSingle(urlString, addr, signal);
+    } catch (err) {
+      lastError = err;
+      if (signal?.aborted || err?.name === "AbortError" || /Response too large|Decompression failed/.test(String(err?.message || ""))) {
+        throw err;
+      }
+    }
+  }
+  throw lastError || new Error("No safe addresses available");
 }
 
 function isYoutubeUrl(urlString) {

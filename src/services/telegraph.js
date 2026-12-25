@@ -36,8 +36,16 @@ const TAG_MAPPING = {
   strong: "b",
   em: "i",
   del: "s",
-  strike: "s"
+  strike: "s",
+  "tg-math": "code",
+  "tg-math-block": "pre",
+  tr: "p",
+  th: "b"
 };
+
+const UNWRAP_TAGS = new Set([
+  "table", "thead", "tbody", "tfoot", "td", "div", "span", "section", "article", "header", "footer"
+]);
 
 const ENTITY_MAP = {
   "&amp;": "&",
@@ -82,7 +90,10 @@ function parseAttributes(attrString) {
     const key = match[1].toLowerCase();
     const value = match[2] ?? match[3] ?? match[4] ?? "";
     if (key === "href" || key === "src") {
-      attrs[key] = decodeHtmlEntities(value);
+      const decoded = decodeHtmlEntities(value).trim();
+      if (/^(?:https?:\/\/|mailto:|\/|#)/i.test(decoded)) {
+        attrs[key] = decoded;
+      }
     }
   }
   return Object.keys(attrs).length > 0 ? attrs : undefined;
@@ -105,7 +116,7 @@ function htmlToTelegraphNodes(html) {
     .replace(/<script[\s\S]*?<\/script>/gi, "")
     .trim();
 
-  const tokenRegex = /(<\/?[a-zA-Z0-9]+(?:\s+[^>]*)?>|[^<]+)/g;
+  const tokenRegex = /(<\/?[a-zA-Z0-9-]+(?:\s+[^>]*)?>|[^<]+)/g;
   const tokens = sanitized.match(tokenRegex) || [];
 
   const root = { children: [] };
@@ -115,14 +126,23 @@ function htmlToTelegraphNodes(html) {
     if (!token) continue;
 
     if (token.startsWith("</")) {
-      // Закрывающий тег
-      const tagMatch = token.match(/^<\/([a-zA-Z0-9]+)>/);
+      // Closing tag
+      const tagMatch = token.match(/^<\/([a-zA-Z0-9-]+)>/);
       if (tagMatch) {
-        let rawTag = tagMatch[1].toLowerCase();
+        const rawTag = tagMatch[1].toLowerCase();
+        if (UNWRAP_TAGS.has(rawTag)) {
+          if (rawTag === "td") {
+            const parent = stack[stack.length - 1];
+            if (parent.children && parent.children.length > 0) {
+              parent.children.push(" | ");
+            }
+          }
+          continue;
+        }
         let tag = TAG_MAPPING[rawTag] || rawTag;
         if (!ALLOWED_TAGS.has(tag)) tag = "p";
 
-        // Ищем соответствующий тег в стеке (не глубже root)
+        // Find matching tag on the stack (never pop root)
         for (let i = stack.length - 1; i > 0; i--) {
           if (stack[i].tag === tag) {
             stack.splice(i);
@@ -131,12 +151,15 @@ function htmlToTelegraphNodes(html) {
         }
       }
     } else if (token.startsWith("<")) {
-      // Открывающий или самозакрывающийся тег
-      const tagMatch = token.match(/^<([a-zA-Z0-9]+)(\s+[^>]*)?(\/?)>/);
+      // Opening or self-closing tag
+      const tagMatch = token.match(/^<([a-zA-Z0-9-]+)(\s+[^>]*)?(\/?)>/);
       if (!tagMatch) continue;
 
-      let rawTag = tagMatch[1].toLowerCase();
-      let attrStr = tagMatch[2] || "";
+      const rawTag = tagMatch[1].toLowerCase();
+      if (UNWRAP_TAGS.has(rawTag)) {
+        continue;
+      }
+      const attrStr = tagMatch[2] || "";
       const isSelfClosing = Boolean(tagMatch[3]) || rawTag === "img" || rawTag === "br" || rawTag === "hr";
 
       let tag = TAG_MAPPING[rawTag] || rawTag;

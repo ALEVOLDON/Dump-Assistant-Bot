@@ -1,85 +1,71 @@
-const { marked } = require("marked");
+const { Marked, Renderer } = require("marked");
+const { logger } = require("../core/logger");
 
-let currentIsRich = true;
-
-// Custom renderer for marked to format text appropriately for Telegram Rich Message
-const renderer = {
-  paragraph(arg) {
-    const inlineHtml = this.parser.parseInline(arg.tokens);
-    if (currentIsRich) {
-      return `<p>${inlineHtml}</p>\n\n`;
-    } else {
+function createRenderer(isRich) {
+  return {
+    paragraph(arg) {
+      const inlineHtml = this.parser.parseInline(arg.tokens);
+      if (isRich) {
+        return `<p>${inlineHtml}</p>\n\n`;
+      }
       return inlineHtml + "\n\n";
-    }
-  },
-  heading(arg) {
-    const inlineHtml = this.parser.parseInline(arg.tokens);
-    if (currentIsRich) {
-      const level = arg.depth || 3;
-      return `<h${level}>${inlineHtml}</h${level}>\n\n`;
-    } else {
+    },
+    heading(arg) {
+      const inlineHtml = this.parser.parseInline(arg.tokens);
+      if (isRich) {
+        const level = arg.depth || 3;
+        return `<h${level}>${inlineHtml}</h${level}>\n\n`;
+      }
       return `<b>${inlineHtml}</b>\n\n`;
-    }
-  },
-  blockquote(arg) {
-    const innerHtml = this.parser.parse(arg.tokens).trim();
-    if (/\[!?(?:expandable|развернуть)\]/i.test(innerHtml)) {
-      const clean = innerHtml.replace(/\[!?(?:expandable|развернуть)\]\s*/gi, "");
-      return `<blockquote expandable>${clean}</blockquote>\n\n`;
-    }
-    return `<blockquote>${innerHtml}</blockquote>\n\n`;
-  },
-  list(arg) {
-    if (currentIsRich) {
-      return marked.Renderer.prototype.list.call(this, arg);
-    }
-    let markdown = "";
-    arg.items.forEach((item, index) => {
-      const itemText = this.parser.parse(item.tokens).trim();
-      const prefix = arg.ordered ? `${index + 1}. ` : "• ";
-      markdown += prefix + itemText + "\n";
-    });
-    return markdown + "\n";
-  },
-  listitem(arg) {
-    if (currentIsRich) {
-      return marked.Renderer.prototype.listitem.call(this, arg);
-    }
-    return arg.text;
-  },
-  table(arg) {
-    if (currentIsRich) {
-      return marked.Renderer.prototype.table.call(this, arg);
-    }
-    let text = "";
-    arg.header.forEach((cell) => {
-      text += `<b>${this.parser.parseInline(cell.tokens)}</b> | `;
-    });
-    text += "\n";
-    arg.rows.forEach((row) => {
-      row.forEach((cell) => {
-        text += `${this.parser.parseInline(cell.tokens)} | `;
+    },
+    blockquote(arg) {
+      const innerHtml = this.parser.parse(arg.tokens).trim();
+      if (/\[!?(?:expandable|развернуть)\]/i.test(innerHtml)) {
+        const clean = innerHtml.replace(/\[!?(?:expandable|развернуть)\]\s*/gi, "");
+        return `<blockquote expandable>${clean}</blockquote>\n\n`;
+      }
+      return `<blockquote>${innerHtml}</blockquote>\n\n`;
+    },
+    list(arg) {
+      if (isRich) {
+        return Renderer.prototype.list.call(this, arg);
+      }
+      let markdown = "";
+      arg.items.forEach((item, index) => {
+        const itemText = this.parser.parse(item.tokens).trim();
+        const prefix = arg.ordered ? `${index + 1}. ` : "• ";
+        markdown += prefix + itemText + "\n";
+      });
+      return markdown + "\n";
+    },
+    listitem(arg) {
+      if (isRich) {
+        return Renderer.prototype.listitem.call(this, arg);
+      }
+      return arg.text;
+    },
+    table(arg) {
+      if (isRich) {
+        return Renderer.prototype.table.call(this, arg);
+      }
+      let text = "";
+      arg.header.forEach((cell) => {
+        text += `<b>${this.parser.parseInline(cell.tokens)}</b> | `;
       });
       text += "\n";
-    });
-    return text + "\n";
-  }
-};
-
-// Настройка marked
-marked.use({
-  renderer,
-  breaks: true
-});
-
-function decodeHtmlEntities(str) {
-  return str
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'");
+      arg.rows.forEach((row) => {
+        row.forEach((cell) => {
+          text += `${this.parser.parseInline(cell.tokens)} | `;
+        });
+        text += "\n";
+      });
+      return text + "\n";
+    }
+  };
 }
+
+const richMarked = new Marked({ renderer: createRenderer(true), breaks: true });
+const standardMarked = new Marked({ renderer: createRenderer(false), breaks: true });
 
 function convertMathTags(html) {
   // Keep HTML entities escaped inside <tg-math*> so formulas with <, >, & remain valid Telegram HTML
@@ -134,9 +120,9 @@ function preprocessExpandableQuotes(text) {
  */
 function markdownToHtml(text, isRich = true) {
   if (!text) return "";
-  currentIsRich = isRich;
   const preprocessed = preprocessExpandableQuotes(text);
-  let html = marked.parse(preprocessed).trim();
+  const parser = isRich ? richMarked : standardMarked;
+  let html = parser.parse(preprocessed).trim();
   
   // Конвертируем формулы LaTeX в нативные теги Telegram
   html = convertMathTags(html);
@@ -178,9 +164,9 @@ async function sendRichMessageWithFallback(ctx, text, replyToMessageId, receiver
 
     // Вызов raw-метода через grammY
     await ctx.api.raw.sendRichMessage(sendParams);
-    console.log(`[RichMessage] Sent rich HTML message to chat ${ctx.chat.id}${receiverUserId ? ` (ephemeral for user ${receiverUserId})` : ""}`);
+    logger.info(`[RichMessage] Sent rich HTML message to chat ${ctx.chat.id}${receiverUserId ? ` (ephemeral for user ${receiverUserId})` : ""}`);
   } catch (error) {
-    console.warn(`[RichMessage] Failed to send sendRichMessage (${error.message}). Falling back to standard ctx.reply.`);
+    logger.warn(`[RichMessage] Failed to send sendRichMessage (${error.message}). Falling back to standard ctx.reply.`);
     
     const isReplyError = error.message && (
       error.message.includes("message to be replied not found") ||
@@ -205,11 +191,11 @@ async function sendRichMessageWithFallback(ctx, text, replyToMessageId, receiver
         });
       }
     } catch (fallbackError) {
-      console.warn(`[RichMessage] Fallback failed (${fallbackError.message}). Trying to send message without reply.`);
+      logger.warn(`[RichMessage] Fallback failed (${fallbackError.message}). Trying to send message without reply.`);
       try {
         await ctx.reply(text, extra);
       } catch (finalError) {
-        console.error(`[RichMessage] Final send failed: ${finalError.message}`);
+        logger.error(`[RichMessage] Final send failed: ${finalError.message}`);
         throw finalError;
       }
     }

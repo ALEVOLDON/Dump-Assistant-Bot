@@ -1,4 +1,5 @@
 const { createGeminiDecision, createOpenAiDecision, createOllamaDecision } = require("./providers");
+const { logger } = require("../core/logger");
 
 async function createAssistantDecision(config, payload) {
   let response;
@@ -19,7 +20,7 @@ async function createAssistantDecision(config, payload) {
 
 function applyForceReply(result, forceReply) {
   if (forceReply && !result.should_reply) {
-    console.warn(`[LLM] forceReply=true but model said no (${result.reason}). Overriding.`);
+    logger.warn(`[LLM] forceReply=true but model said no (${result.reason}). Overriding.`);
     return { ...result, should_reply: true };
   }
   return result;

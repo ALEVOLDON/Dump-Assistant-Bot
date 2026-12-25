@@ -1,8 +1,9 @@
 const { parseDecisionJson } = require("./parseDecision");
+const { logger } = require("../core/logger");
 
 async function createGeminiDecision(config, payload) {
   const activeModel = payload.modelOverride || config.geminiModel;
-  const url = `${config.geminiBaseUrl}/models/${activeModel}:generateContent`;
+  const url = `${config.geminiBaseUrl}/models/${encodeURIComponent(activeModel)}:generateContent`;
 
   if (!config.geminiApiKey) {
     throw new Error("Gemini API key is missing! Check GEMINI_API_KEY in .env");
@@ -68,11 +69,12 @@ async function createGeminiDecision(config, payload) {
           }
 
           const parts = [
-            { text: `${systemContent}\n\n${payload.userPrompt}` },
+            { text: payload.userPrompt },
             ...mediaParts
           ];
 
           return {
+            systemInstruction: { parts: [{ text: systemContent }] },
             contents: [{ parts }],
             generationConfig: genConfig
           };
@@ -105,9 +107,9 @@ async function createGeminiDecision(config, payload) {
     const blockReason = data.promptFeedback?.blockReason || "";
     const diag = blockReason ? `blocked:${blockReason}` : (finishReason ? `empty:${finishReason}` : "empty_response");
     if (!parsed.reason) parsed.reason = diag;
-    console.warn(`[Gemini] Empty response (${activeModel}): ${diag}`);
+    logger.warn(`[Gemini] Empty response (${activeModel}): ${diag}`);
   } else if (parsed.reason === "invalid_json") {
-    console.error("[Gemini] Bad JSON:", content.slice(0, 200));
+    logger.error("[Gemini] Bad JSON:", content.slice(0, 200));
   }
 
   return {
@@ -146,24 +148,40 @@ async function createOpenAiDecision(config, payload) {
   const timeout = setTimeout(() => controller.abort(), config.llmTimeoutMs);
   let response;
 
-  try {
-    response = await fetch(url, {
+  const sendOpenAiRequest = (includeResponseFormat) => {
+    const bodyObj = {
+      model: activeModel,
+      temperature: typeof payload.temperature === "number" ? payload.temperature : 0.4,
+      messages: [
+        { role: "system", content: systemContent },
+        { role: "user", content: payload.userPrompt }
+      ]
+    };
+    if (includeResponseFormat) {
+      bodyObj.response_format = { type: "json_object" };
+    }
+    return fetch(url, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${config.openAiApiKey}`
       },
-      body: JSON.stringify({
-        model: activeModel,
-        temperature: typeof payload.temperature === "number" ? payload.temperature : 0.4,
-        response_format: { type: "json_object" },
-        messages: [
-          { role: "system", content: systemContent },
-          { role: "user", content: payload.userPrompt }
-        ]
-      }),
+      body: JSON.stringify(bodyObj),
       signal: controller.signal
     });
+  };
+
+  try {
+    response = await sendOpenAiRequest(true);
+    if (!response.ok && response.status === 400) {
+      const firstErrText = await response.text();
+      if (/response_format|json_object/i.test(firstErrText)) {
+        logger.warn(`[OpenAI] Model "${activeModel}" rejected response_format=json_object; retrying without it.`);
+        response = await sendOpenAiRequest(false);
+      } else {
+        throw new Error(`OpenAI API error 400: ${firstErrText}`);
+      }
+    }
   } catch (error) {
     if (error.name === "AbortError") throw new Error(`OpenAI timeout after ${config.llmTimeoutMs}ms`);
     throw error;
@@ -182,7 +200,7 @@ async function createOpenAiDecision(config, payload) {
 
   const parsed = parseDecisionJson(content);
   if (parsed.reason === "invalid_json") {
-    console.error("[OpenAI] Bad JSON:", content.slice(0, 200));
+    logger.error("[OpenAI] Bad JSON:", content.slice(0, 200));
   }
 
   return {
@@ -231,7 +249,9 @@ async function createOllamaDecision(config, payload) {
         options: {
           temperature: typeof payload.temperature === "number" ? payload.temperature : 0.4,
           num_ctx: config.ollamaNumCtx,
-          num_predict: config.ollamaNumPredict
+          num_predict: payload.noSuffix
+            ? Math.max(Number(config.ollamaNumPredict) || 200, 2048)
+            : config.ollamaNumPredict
         }
       }),
       signal: controller.signal
@@ -253,7 +273,7 @@ async function createOllamaDecision(config, payload) {
 
   const parsed = parseDecisionJson(content);
   if (parsed.reason === "invalid_json") {
-    console.error("[Ollama] Bad JSON:", content.slice(0, 200));
+    logger.error("[Ollama] Bad JSON:", content.slice(0, 200));
   }
 
   return {

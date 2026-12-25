@@ -11,7 +11,15 @@ const { storeUsage } = require("./reply");
 const { createTelegraphArticle } = require("./telegraph");
 const { generateCoverImage } = require("./imageGenerator");
 const { generatePostAudio } = require("./tts");
-const { enqueuePost, formatScheduledTime, getQueuedPost, removeQueuedPost, restoreCustomMedia } = require("./queue");
+const {
+  enqueuePost,
+  formatScheduledTime,
+  getQueuedPost,
+  removeQueuedPost,
+  restoreCustomMedia,
+  acquireQueueItemLock,
+  releaseQueueItemLock
+} = require("./queue");
 const { isOwner } = require("../utils/access");
 
 const FORMAT_SYSTEM_PROMPT = `Ты — редактор Telegram-канала. Твоя задача — аккуратно оформить черновик автора для публикации, строго сохраняя его текст, структуру и живую интонацию.
@@ -496,9 +504,14 @@ async function publishToChannel(bot, config, postText, msg, customMedia = null, 
   let htmlTag = "";
   let localMediaPath = null;
 
-  if (finalMediaFileId || ogImageUrl) {
+  const hasTable = finalMarkdown.includes("|") && finalMarkdown.includes("---");
+  const hasLatex = finalMarkdown.includes("$$") || finalMarkdown.includes("\\(") || finalMarkdown.includes("\\[");
+  const needsRich = hasTable || hasLatex;
+
+  // Only host and git-deploy media to the website when Rich Message HTML actually embeds <img>/<video> tags
+  if (needsRich && (finalMediaFileId || ogImageUrl)) {
     if (isMediaStorageConfigured(config)) {
-      logger.info(`[Publishing] ${finalMediaType} detected. Saving to website media storage...`);
+      logger.info(`[Publishing] ${finalMediaType} detected for Rich Message. Saving to website media storage...`);
       try {
         let hosted;
         if (finalMediaFileId) {
@@ -535,10 +548,6 @@ async function publishToChannel(bot, config, postText, msg, customMedia = null, 
       }
     }
   }
-
-  const hasTable = finalMarkdown.includes("|") && finalMarkdown.includes("---");
-  const hasLatex = finalMarkdown.includes("$$") || finalMarkdown.includes("\\(") || finalMarkdown.includes("\\[");
-  const needsRich = hasTable || hasLatex;
 
   let result;
   if (needsRich) {
@@ -863,7 +872,10 @@ async function handleArticleCommand(ctx, bot, config, msg, state = null, options
     draftText = rawText.slice(articleMatch[0].length).trim();
   }
   if (!draftText) {
-    await ctx.reply("❌ Текст статьи пуст! Напишите черновик статьи после команды, например:\n`/article Заголовок и текст статьи...`");
+    await ctx.reply(
+      "❌ Текст статьи пуст! Напишите черновик статьи после команды, например:\n<code>/article Заголовок и текст статьи...</code>",
+      { parse_mode: "HTML" }
+    );
     return true;
   }
 
@@ -932,11 +944,12 @@ async function handleArticleCommand(ctx, bot, config, msg, state = null, options
     );
   } catch (err) {
     logger.error(`[Article] Error: ${err.message}`);
+    const safeErr = String(err.message || "Unknown error").slice(0, 3500);
     await ctx.api.editMessageText(
       ctx.chat.id,
       statusMsg.message_id,
-      `❌ Ошибка публикации статьи: ${err.message}`
-    );
+      `❌ Ошибка публикации статьи: ${safeErr}`
+    ).catch(() => {});
   }
 
   return true;
@@ -979,6 +992,16 @@ async function handlePostCommand(ctx, bot, config, msg, state = null) {
         );
         return true;
       }
+    }
+
+    postText = appendChannelSignature(postText, config);
+
+    const isRichPost = (postText.includes("|") && postText.includes("---"))
+      || postText.includes("$$") || postText.includes("\\(") || postText.includes("\\[");
+    if (!isRichPost && postText.length > 3950) {
+      logger.info(`[Publishing] Reformatted post exceeds 3950 chars (${postText.length}). Routing to Article mode...`);
+      await ctx.reply("ℹ️ После форматирования текст превысил лимит поста Telegram. Публикую как статью (Instant View)...");
+      return handleArticleCommand(ctx, bot, config, msg, state, { forcedDraftText: postText, isRaw: true });
     }
 
     const { postLink, mediaSentSeparately, mediaTypeSent, mediaDeployed } = await publishToChannel(bot, config, postText, msg);
@@ -1131,12 +1154,20 @@ async function publishArticleAndBuildSuccessMessage(bot, config, finalMarkdown, 
   return { successMsg, replyMarkup, articleUrl, postLink, title };
 }
 
-function pruneExpiringMap(map, ttlMs = DRAFT_TTL_MS) {
+const MAX_PENDING_ENTRIES = 100;
+
+function pruneExpiringMap(map, ttlMs = DRAFT_TTL_MS, maxEntries = MAX_PENDING_ENTRIES) {
   const cutoff = Date.now() - ttlMs;
   for (const [key, val] of map.entries()) {
-    if ((val.createdAt || 0) < cutoff) {
+    const ts = typeof val === "object" && val !== null ? (val.createdAt || 0) : 0;
+    if (ts && ts < cutoff) {
       map.delete(key);
     }
+  }
+  while (map.size > maxEntries) {
+    const oldestKey = map.keys().next().value;
+    if (oldestKey === undefined) break;
+    map.delete(oldestKey);
   }
 }
 
@@ -1436,13 +1467,20 @@ function registerPublishingCallbacks(bot, { config, state }) {
     }
 
     if (action === "note") {
+      pruneExpiringMap(pendingNoteByUser, DRAFT_TTL_MS, MAX_PENDING_ENTRIES);
       pendingNoteByUser.set(ctx.from.id, draftId);
       await ctx.answerCallbackQuery({ text: "Пришлите ваш комментарий" });
       await ctx.reply("✏️ Напишите 1–2 предложения от себя — я добавлю их в пост и обновлю предпросмотр.");
       return;
     }
 
+    if (draft.inProgress) {
+      await ctx.answerCallbackQuery({ text: "Черновик уже обрабатывается, подождите..." });
+      return;
+    }
+
     if (action === "regen") {
+      draft.inProgress = true;
       await ctx.answerCallbackQuery({ text: "Переписываю..." });
       await ctx.editMessageText("🔄 Переписываю пост в другом, более конкретном формате...").catch(() => {});
       try {
@@ -1465,31 +1503,39 @@ function registerPublishingCallbacks(bot, { config, state }) {
       } catch (err) {
         logger.error(`[Publishing] Regenerate failed: ${err.message}`);
         await ctx.reply(`❌ Ошибка перегенерации: ${err.message}`);
+      } finally {
+        draft.inProgress = false;
       }
       return;
     }
 
     if (action === "queue") {
-      const entry = enqueuePost(config.queuePath, {
-        postText: draft.postText,
-        sourceUrl: draft.url,
-        customMedia: draft.customMedia,
-        ownerChatId: draft.chatId
-      }, config);
-      pendingDrafts.delete(draftId);
-      if (pendingNoteByUser.get(ctx.from.id) === draftId) {
-        pendingNoteByUser.delete(ctx.from.id);
+      draft.inProgress = true;
+      try {
+        const entry = enqueuePost(config.queuePath, {
+          postText: draft.postText,
+          sourceUrl: draft.url,
+          customMedia: draft.customMedia,
+          ownerChatId: draft.chatId
+        }, config);
+        pendingDrafts.delete(draftId);
+        if (pendingNoteByUser.get(ctx.from.id) === draftId) {
+          pendingNoteByUser.delete(ctx.from.id);
+        }
+        const when = formatScheduledTime(entry.scheduledAt, config.queueTimezone);
+        await ctx.answerCallbackQuery({ text: `В очереди на ${when}` });
+        await ctx.editMessageText(
+          `🕒 <b>Пост добавлен в очередь!</b>\nЗапланирован на: <code>${escapeHtml(when)}</code>\n\nПосмотреть всю очередь: /queue`,
+          { parse_mode: "HTML" }
+        ).catch(() => {});
+      } finally {
+        draft.inProgress = false;
       }
-      const when = formatScheduledTime(entry.scheduledAt, config.queueTimezone);
-      await ctx.answerCallbackQuery({ text: `В очереди на ${when}` });
-      await ctx.editMessageText(
-        `🕒 <b>Пост добавлен в очередь!</b>\nЗапланирован на: <code>${escapeHtml(when)}</code>\n\nПосмотреть всю очередь: /queue`,
-        { parse_mode: "HTML" }
-      ).catch(() => {});
       return;
     }
 
     if (action === "pub") {
+      draft.inProgress = true;
       await ctx.answerCallbackQuery({ text: "Публикую..." });
       await ctx.editMessageText("🚀 Публикую пост в канал...").catch(() => {});
       try {
@@ -1505,6 +1551,8 @@ function registerPublishingCallbacks(bot, { config, state }) {
       } catch (err) {
         logger.error(`[Publishing] Draft publish failed: ${err.message}`);
         await ctx.reply(`❌ Ошибка публикации: ${err.message}`);
+      } finally {
+        draft.inProgress = false;
       }
     }
   });
@@ -1531,7 +1579,13 @@ function registerPublishingCallbacks(bot, { config, state }) {
       return;
     }
 
+    if (draft.inProgress) {
+      await ctx.answerCallbackQuery({ text: "Статья уже обрабатывается, подождите..." });
+      return;
+    }
+
     if (action === "regen") {
+      draft.inProgress = true;
       await ctx.answerCallbackQuery({ text: "Переписываю статью..." });
       await ctx.editMessageText("🔄 Переписываю статью с помощью ИИ...").catch(() => {});
       try {
@@ -1557,11 +1611,14 @@ function registerPublishingCallbacks(bot, { config, state }) {
           reply_markup: buildArticleDraftKeyboard(draftId)
         }).catch(() => {});
         await ctx.reply(`❌ Ошибка перегенерации статьи: ${err.message}`);
+      } finally {
+        draft.inProgress = false;
       }
       return;
     }
 
     if (action === "pub") {
+      draft.inProgress = true;
       await ctx.answerCallbackQuery({ text: "Публикую статью..." });
       const onStatusUpdate = async (text) => {
         try {
@@ -1585,10 +1642,13 @@ function registerPublishingCallbacks(bot, { config, state }) {
         });
       } catch (err) {
         logger.error(`[Article] Draft publish failed: ${err.message}`);
-        await ctx.editMessageText(`❌ Ошибка публикации статьи: ${escapeHtml(err.message)}`, {
+        const safeErr = String(err.message || "Unknown error").slice(0, 3500);
+        await ctx.editMessageText(`❌ Ошибка публикации статьи: ${escapeHtml(safeErr)}`, {
           parse_mode: "HTML",
           reply_markup: buildArticleDraftKeyboard(draftId)
         }).catch(() => {});
+      } finally {
+        draft.inProgress = false;
       }
     }
   });
@@ -1643,13 +1703,17 @@ function registerPublishingCallbacks(bot, { config, state }) {
     }
 
     if (action === "pub") {
-      const target = getQueuedPost(config.queuePath, itemId);
-      if (!target) {
-        await ctx.answerCallbackQuery({ text: "Пост уже удалён или опубликован", show_alert: true });
+      if (!acquireQueueItemLock(itemId)) {
+        await ctx.answerCallbackQuery({ text: "Пост уже публикуется...", show_alert: true });
         return;
       }
-      await ctx.answerCallbackQuery({ text: "Публикую..." });
       try {
+        const target = getQueuedPost(config.queuePath, itemId);
+        if (!target) {
+          await ctx.answerCallbackQuery({ text: "Пост уже удалён или опубликован", show_alert: true });
+          return;
+        }
+        await ctx.answerCallbackQuery({ text: "Публикую..." });
         const customMedia = restoreCustomMedia(target, { cleanup: false });
         const { postLink } = await publishToChannel(bot, config, target.postText, null, customMedia, target.sourceUrl);
         removeQueuedPost(config.queuePath, itemId);
@@ -1657,6 +1721,8 @@ function registerPublishingCallbacks(bot, { config, state }) {
       } catch (err) {
         logger.error(`[Queue] Early publish failed: ${err.message}`);
         await ctx.reply(`❌ Ошибка публикации: ${err.message}`);
+      } finally {
+        releaseQueueItemLock(itemId);
       }
     }
   });
@@ -1680,8 +1746,9 @@ async function handleTtsPreviewCommand(ctx, bot, config, msg, state = null) {
   if (!draftText) {
     await ctx.reply(
       "❌ Текст пуст! Напишите текст после команды, например:\n" +
-      "`/tts Краткая новость для проверки голоса`\n" +
-      "Можно указать голос: `/tts [voice:Charon] Текст...` (Orus, Charon, Puck, Fenrir, Kore, Aoede)"
+      "<code>/tts Краткая новость для проверки голоса</code>\n" +
+      "Можно указать голос: <code>/tts [voice:Charon] Текст...</code> (Orus, Charon, Puck, Fenrir, Kore, Aoede)",
+      { parse_mode: "HTML" }
     );
     return true;
   }
@@ -1707,11 +1774,12 @@ async function handleTtsPreviewCommand(ctx, bot, config, msg, state = null) {
     await ctx.api.deleteMessage(ctx.chat.id, statusMsg.message_id).catch(() => {});
   } catch (err) {
     logger.error(`[TTS Preview] Error: ${err.message}`);
+    const safeErr = String(err.message || "Unknown error").slice(0, 3500);
     await ctx.api.editMessageText(
       ctx.chat.id,
       statusMsg.message_id,
-      `❌ Ошибка генерации аудио: ${err.message}`
-    );
+      `❌ Ошибка генерации аудио: ${safeErr}`
+    ).catch(() => {});
   }
 
   return true;
@@ -1734,7 +1802,10 @@ async function handlePostAudioCommand(ctx, bot, config, msg, state = null) {
   const { voice, text: initialText } = extractVoiceOverride(afterCmd);
 
   if (!initialText) {
-    await ctx.reply("❌ Текст поста пуст! Напишите текст после `/postaudio` (можно прикрепить фото).");
+    await ctx.reply(
+      "❌ Текст поста пуст! Напишите текст после <code>/postaudio</code> (можно прикрепить фото).",
+      { parse_mode: "HTML" }
+    );
     return true;
   }
 
@@ -1745,6 +1816,7 @@ async function handlePostAudioCommand(ctx, bot, config, msg, state = null) {
     if (!isRaw) {
       postText = await reformatPostWithLlm(config, postText, state);
     }
+    postText = appendChannelSignature(postText, config);
 
     const { result, postLink } = await publishToChannel(bot, config, postText, msg);
 
@@ -1788,11 +1860,12 @@ async function handlePostAudioCommand(ctx, bot, config, msg, state = null) {
     );
   } catch (err) {
     logger.error(`[PostAudio] Failed: ${err.message}`);
+    const safeErr = String(err.message || "Unknown error").slice(0, 3500);
     await ctx.api.editMessageText(
       ctx.chat.id,
       statusMsg.message_id,
-      `❌ Ошибка публикации: ${err.message}`
-    );
+      `❌ Ошибка публикации: ${safeErr}`
+    ).catch(() => {});
   }
 
   return true;
@@ -1815,6 +1888,7 @@ module.exports = {
   getPostModelOverride,
   publishToChannel,
   reformatPostWithLlm,
+  fetchInlineMediaForLink,
   FORMAT_SYSTEM_PROMPT,
   ARTICLE_SYSTEM_PROMPT,
   generatePostFromLinkContent,

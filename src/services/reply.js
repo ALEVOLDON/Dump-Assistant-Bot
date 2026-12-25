@@ -15,7 +15,29 @@ function trimReply(config, text) {
     .map(line => line.replace(/[ \t]+/g, " ").trim())
     .join("\n")
     .trim();
-  return s.length <= config.maxReplyChars ? s : `${s.slice(0, config.maxReplyChars - 1).trimEnd()}…`;
+  const maxChars = Number.isFinite(Number(config?.maxReplyChars)) && Number(config.maxReplyChars) >= 2
+    ? Number(config.maxReplyChars)
+    : 260;
+  if (s.length <= maxChars) return s;
+
+  let cut = s.slice(0, maxChars - 1).trimEnd();
+  // Prefer cutting on a whitespace boundary when close to limit
+  const lastSpace = Math.max(cut.lastIndexOf(" "), cut.lastIndexOf("\n"));
+  if (lastSpace > maxChars * 0.65) {
+    cut = cut.slice(0, lastSpace).trimEnd();
+  }
+  // Close unclosed fenced code blocks or strip dangling incomplete markdown markers
+  const fenceCount = (cut.match(/```/g) || []).length;
+  if (fenceCount % 2 === 1) {
+    const lastFence = cut.lastIndexOf("```");
+    cut = cut.slice(0, lastFence).trimEnd();
+  } else {
+    const backtickCount = (cut.match(/`/g) || []).length;
+    if (backtickCount % 2 === 1) {
+      cut = cut.slice(0, cut.lastIndexOf("`")).trimEnd();
+    }
+  }
+  return `${cut}…`;
 }
 
 function isRecoverableLlmError(error) {
@@ -47,6 +69,9 @@ function isRecoverableLlmError(error) {
 
 function storeUsage(state, usage) {
   if (!state || !usage) return;
+  if (!state.usage || typeof state.usage !== "object") {
+    state.usage = { requests: 0, promptTokens: 0, completionTokens: 0, totalTokens: 0 };
+  }
   const toNum = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
   state.usage.requests = toNum(state.usage.requests) + 1;
   state.usage.promptTokens = toNum(state.usage.promptTokens) + toNum(usage.promptTokens);
@@ -141,7 +166,7 @@ function createReplyHandler({ config, state, posts, promptText, bot, rememberMes
           disable_notification: false
         })
         .then((sent) => {
-          if (sent?.message_id && fromId) {
+          if (sent?.message_id && isRealUser) {
             storeRelayTarget(config.statePath, state, sent.message_id, fromId);
           }
         })

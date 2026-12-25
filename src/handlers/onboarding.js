@@ -72,14 +72,20 @@ function formatAuditMessage(fromUser, userText, botReplySummary) {
 }
 
 function getChannelUrl(channelUsername) {
-  const clean = (channelUsername || "dump_dump").replace(/^@/, "");
-  return `https://t.me/${clean}`;
+  const clean = (channelUsername || "").replace(/^@/, "").trim();
+  return clean ? `https://t.me/${clean}` : "";
+}
+
+function formatChannelMention(channelUsername) {
+  const clean = (channelUsername || "").replace(/^@/, "").trim();
+  if (!clean) return "этого канала";
+  const escaped = escapeHtml(clean);
+  return `канала <a href="https://t.me/${escaped}">@${escaped}</a>`;
 }
 
 function getGuestWelcomeText(channelUsername) {
-  const channel = escapeHtml((channelUsername || "dump_dump").replace(/^@/, ""));
   return [
-    `👋 Привет! Я AI-ассистент канала <a href="https://t.me/${channel}">@${channel}</a>.`,
+    `👋 Привет! Я AI-ассистент ${formatChannelMention(channelUsername)}.`,
     ``,
     `Здесь публикуются разборы, ссылки и материалы по IT и технологиям. Я помогаю отвечать на вопросы читателей прямо в обсуждениях публикаций.`,
     ``,
@@ -88,11 +94,14 @@ function getGuestWelcomeText(channelUsername) {
 }
 
 function getGuestAboutText(channelUsername) {
-  const channel = escapeHtml((channelUsername || "dump_dump").replace(/^@/, ""));
+  const clean = (channelUsername || "").replace(/^@/, "").trim();
+  const channelRef = clean
+    ? ` <a href="https://t.me/${escapeHtml(clean)}">@${escapeHtml(clean)}</a>`
+    : " канала";
   return [
     `ℹ️ <b>Что умеет ассистент:</b>`,
     ``,
-    `• <b>Отвечать в комментариях</b>: в обсуждениях под постами <a href="https://t.me/${channel}">@${channel}</a> я отвечаю на вопросы, объясняю технические термины и цитирую факты из статей.`,
+    `• <b>Отвечать в комментариях</b>: в обсуждениях под постами${channelRef} я отвечаю на вопросы, объясняю технические термины и цитирую факты из статей.`,
     `• <b>Разбирать ссылки</b>: читаю содержимое веб-страниц, упомянутых в публикациях, и даю краткую выжимку.`,
     `• <b>Связывать с автором</b>: если у вас есть предложение или вопрос создателю канала — используйте кнопку «Написать админу».`,
     ``,
@@ -101,13 +110,16 @@ function getGuestAboutText(channelUsername) {
 }
 
 function getGuestAskText(channelUsername) {
-  const channel = escapeHtml((channelUsername || "dump_dump").replace(/^@/, ""));
+  const clean = (channelUsername || "").replace(/^@/, "").trim();
+  const stepOne = clean
+    ? `1. Откройте канал <a href="https://t.me/${escapeHtml(clean)}">@${escapeHtml(clean)}</a>.`
+    : `1. Откройте канал.`;
   return [
     `❓ <b>Как задать вопрос:</b>`,
     ``,
     `ИИ-ассистент лучше всего ориентируется в контексте конкретных тем, поэтому ответы работают в комментариях канала:`,
     ``,
-    `1. Откройте канал <a href="https://t.me/${channel}">@${channel}</a>.`,
+    stepOne,
     `2. Найдите нужный пост и откройте «Комментарии».`,
     `3. Задайте ваш вопрос (или упомяните @бот). Я отвечу с учётом темы публикации!`,
     ``,
@@ -137,11 +149,14 @@ function getOwnerWelcomeText(config, state) {
     ``,
     `<b>Основные команды:</b>`,
     `• <code>/post &lt;текст&gt;</code> — опубликовать пост в канал`,
+    `• <code>/postlink &lt;url&gt;</code> — собрать пост из ссылки или видео`,
     `• <code>/postaudio &lt;текст&gt;</code> — пост + аудиоверсия (Gemini TTS)`,
     `• <code>/tts &lt;текст&gt;</code> — тест озвучки в ЛС (без публикации)`,
     `• <code>/article &lt;текст&gt;</code> — статья на Telegraph (Instant View)`,
+    `• <code>/queue</code> — очередь отложенных публикаций`,
     `• <code>/status</code> — подробный статус и метрики`,
     `• <code>/on</code> / <code>/off</code> — включить/выключить автоответы`,
+    `• <code>/ephemeral on|off</code> — приватные ответы в группе`,
     `• <code>/usage</code> — статистика расхода токенов`,
     `• <code>/chatid</code> — узнать ID текущего чата`,
     ``,
@@ -150,25 +165,36 @@ function getOwnerWelcomeText(config, state) {
 }
 
 function buildGuestMainKeyboard(channelUsername) {
-  return new InlineKeyboard()
-    .text("ℹ️ Что умеет бот", "onboarding:about")
-    .url("📢 Открыть канал", getChannelUrl(channelUsername))
+  const channelUrl = getChannelUrl(channelUsername);
+  const kb = new InlineKeyboard().text("ℹ️ Что умеет бот", "onboarding:about");
+  if (channelUrl) {
+    kb.url("📢 Открыть канал", channelUrl);
+  }
+  return kb
     .row()
     .text("❓ Задать вопрос", "onboarding:ask")
     .text("✍️ Написать админу", "onboarding:contact_admin");
 }
 
 function buildGuestAboutKeyboard(channelUsername) {
-  return new InlineKeyboard()
-    .url("📢 Перейти в канал", getChannelUrl(channelUsername))
+  const channelUrl = getChannelUrl(channelUsername);
+  const kb = new InlineKeyboard();
+  if (channelUrl) {
+    kb.url("📢 Перейти в канал", channelUrl);
+  }
+  return kb
     .text("✍️ Написать админу", "onboarding:contact_admin")
     .row()
     .text("« Назад в меню", "onboarding:menu");
 }
 
 function buildGuestAskKeyboard(channelUsername) {
-  return new InlineKeyboard()
-    .url("📢 Перейти в канал", getChannelUrl(channelUsername))
+  const channelUrl = getChannelUrl(channelUsername);
+  const kb = new InlineKeyboard();
+  if (channelUrl) {
+    kb.url("📢 Перейти в канал", channelUrl);
+  }
+  return kb
     .text("✍️ Написать админу", "onboarding:contact_admin")
     .row()
     .text("« Назад в меню", "onboarding:menu");

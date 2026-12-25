@@ -72,11 +72,11 @@ function registerMessageHandlers(bot, deps) {
           }
 
           if (!handled) {
-            const isPostLink = text.startsWith("/postlink") || text.startsWith("/post_link");
+            const postLinkMatch = text.match(/^\/(postlink|post_link)(?:@[a-z0-9_]+)?(?:\s+|$)/i);
+            const isPostLink = Boolean(postLinkMatch);
             let url = "";
             if (isPostLink) {
-              const commandLength = text.startsWith("/postlink") ? 9 : 10;
-              url = text.slice(commandLength).trim();
+              url = text.slice(postLinkMatch[0].length).trim();
             } else {
               const urls = extractUrls(text);
               if (urls.length > 0) {
@@ -92,9 +92,10 @@ function registerMessageHandlers(bot, deps) {
             } else {
               await ctx.reply(
                 "Не вижу, кому отправить ответ. Нажмите Reply на уведомление от пользователя, либо используйте:\n" +
-                "• `/post <текст>` — публикация поста в канал (с поддержкой сворачиваемых блоков)\n" +
-                "• `/article <текст>` — публикация статьи на Telegraph (Instant View)\n" +
-                "• или просто отправьте ссылку для публикации из нее."
+                "• <code>/post &lt;текст&gt;</code> — публикация поста в канал (с поддержкой сворачиваемых блоков)\n" +
+                "• <code>/article &lt;текст&gt;</code> — публикация статьи на Telegraph (Instant View)\n" +
+                "• или просто отправьте ссылку для публикации из нее.",
+                { parse_mode: "HTML" }
               );
             }
           }
@@ -129,7 +130,7 @@ function registerMessageHandlers(bot, deps) {
         try {
           const esc = (s) => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
           const header = `📨 Обращение от ${username} (ID: ${fromId})`;
-          if (msg.text) {
+          if (msg.text && header.length + msg.text.length + 3 <= 4096) {
             const sent = await bot.api.sendMessage(primaryOwnerId, `${header}:\n\n${msg.text}`);
             storeRelayTarget(config.statePath, state, sent.message_id, fromId);
             logger.info("[Relay OK] Текст обращения переслан владельцу");
@@ -141,7 +142,7 @@ function registerMessageHandlers(bot, deps) {
             );
             storeRelayTarget(config.statePath, state, sent.message_id, fromId);
             await ctx.copyMessage(primaryOwnerId);
-            logger.info("[Relay OK] Медиа обращения переслано владельцу");
+            logger.info("[Relay OK] Обращение переслано владельцу через copyMessage");
           }
           await ctx.reply("✅ Ваше сообщение отправлено администратору канала. Ожидайте ответа.");
         } catch (e) {
@@ -152,18 +153,25 @@ function registerMessageHandlers(bot, deps) {
       }
 
       // Режим 2: Спонтанное сообщение в ЛС (гость просто написал текст)
-      const channel = (config.channelUsername || "dump_dump").replace(/^@/, "");
+      const channel = (config.channelUsername || "").replace(/^@/, "").trim();
       const escChannel = channel.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      const channelMention = channel
+        ? `канала <a href="https://t.me/${escChannel}">@${escChannel}</a>`
+        : "канала";
+      const guestKb = new InlineKeyboard();
+      if (channel) {
+        guestKb.url("📢 Перейти в канал", `https://t.me/${channel}`);
+      }
+      guestKb.text("✍️ Написать админу", "onboarding:contact_admin");
+
       await ctx.reply(
-        `Я помогаю с ответами в комментариях под постами канала <a href="https://t.me/${escChannel}">@${escChannel}</a>.\n\n` +
+        `Я помогаю с ответами в комментариях под постами ${channelMention}.\n\n` +
         `• Чтобы задать вопрос по теме публикации, перейдите в канал и откройте комментарии к нужному посту.\n` +
         `• Если вы хотите передать личное сообщение автору — нажмите кнопку ниже:`,
         {
           parse_mode: "HTML",
           disable_web_page_preview: true,
-          reply_markup: new InlineKeyboard()
-            .url("📢 Перейти в канал", `https://t.me/${channel}`)
-            .text("✍️ Написать админу", "onboarding:contact_admin")
+          reply_markup: guestKb
         }
       );
 
@@ -216,7 +224,6 @@ function registerMessageHandlers(bot, deps) {
     const message = ctx.message || ctx.msg;
     if (!message) return;
     if (message.is_automatic_forward) return;
-    if (!message.sender_chat) return;
 
     const text = sanitizeText(message.text || message.caption || "");
     if (!text) return;

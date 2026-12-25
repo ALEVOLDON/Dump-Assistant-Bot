@@ -1,17 +1,28 @@
 const express = require("express");
-const { fetchUrlContent } = require("../services/fetcher");
+const { fetchUrlMetadata } = require("../services/fetcher");
 const { 
   publishToChannel, 
   reformatPostWithLlm, 
-  generatePostFromLinkContent 
+  generatePostFromLinkContent,
+  appendChannelSignature,
+  fetchInlineMediaForLink
 } = require("../services/publishing");
 const { writeState } = require("../core/state");
 const { logger } = require("../core/logger");
 
-const MODEL_NAME_RE = /^[a-zA-Z0-9._:-]{1,100}$/;
+const SIMPLE_MODEL_NAME_RE = /^[a-zA-Z0-9._:-]{1,100}$/;
+const NAMESPACED_MODEL_NAME_RE = /^[a-zA-Z0-9._:-]+(?:\/[a-zA-Z0-9._:-]+){0,2}$/;
 const ALLOWED_THINKING_LEVELS = new Set(["", "minimal", "low", "medium", "high", "xhigh"]);
 const MAX_TEXT_LENGTH = 20000;
+const MAX_TELEGRAM_TEXT_LENGTH = 4096;
 const MAX_URL_LENGTH = 2048;
+
+function isValidModelName(value, { allowSlash = false } = {}) {
+  if (typeof value !== "string") return false;
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > 100 || trimmed.includes("..")) return false;
+  return allowSlash ? NAMESPACED_MODEL_NAME_RE.test(trimmed) : SIMPLE_MODEL_NAME_RE.test(trimmed);
+}
 
 function createRateLimiter({ windowMs, maxRequests }) {
   const hits = new Map();
@@ -40,10 +51,12 @@ function createApiRouter({ config, state, posts, bot }) {
   const router = express.Router();
   const { createAuthMiddleware } = require("../middleware/auth");
   const authMiddleware = createAuthMiddleware({ config });
+  const preAuthLimiter = createRateLimiter({ windowMs: 60_000, maxRequests: 120 });
   const generalLimiter = createRateLimiter({ windowMs: 60_000, maxRequests: 60 });
   const heavyLimiter = createRateLimiter({ windowMs: 60_000, maxRequests: 12 });
 
-  // Все роуты API требуют валидации Telegram WebApp initData
+  // Rate-limit unauthenticated requests before HMAC verification, then verify Telegram WebApp initData
+  router.use(preAuthLimiter);
   router.use(authMiddleware);
   router.use(generalLimiter);
 
@@ -103,7 +116,8 @@ function createApiRouter({ config, state, posts, bot }) {
 
       let nextModel;
       if (activeLlmModel !== undefined) {
-        if (typeof activeLlmModel !== "string" || !MODEL_NAME_RE.test(activeLlmModel.trim())) {
+        const allowSlash = nextProvider !== "gemini";
+        if (!isValidModelName(activeLlmModel, { allowSlash })) {
           return res.status(400).json({ error: "Invalid activeLlmModel" });
         }
         nextModel = activeLlmModel.trim();
@@ -111,7 +125,7 @@ function createApiRouter({ config, state, posts, bot }) {
 
       let nextPostModel;
       if (geminiPostModel !== undefined) {
-        if (typeof geminiPostModel !== "string" || !MODEL_NAME_RE.test(geminiPostModel.trim())) {
+        if (!isValidModelName(geminiPostModel, { allowSlash: false })) {
           return res.status(400).json({ error: "Invalid geminiPostModel" });
         }
         nextPostModel = geminiPostModel.trim();
@@ -247,14 +261,17 @@ function createApiRouter({ config, state, posts, bot }) {
 
     try {
       logger.info(`[API] Fetching content for URL: ${url}`);
-      const content = await fetchUrlContent(url, config.urlFetchTimeoutMs);
-      if (!content) {
+      const meta = await fetchUrlMetadata(url, config.urlFetchTimeoutMs);
+      if (!meta || !meta.text) {
         return res.status(400).json({ error: "Failed to extract web content from URL" });
       }
 
       logger.info("[API] Generating post content from URL via LLM...");
-      const generated = await generatePostFromLinkContent(config, url, content, state);
-      res.json({ generated });
+      const inlineMedia = typeof fetchInlineMediaForLink === "function"
+        ? await fetchInlineMediaForLink(url, meta, config)
+        : null;
+      const generated = await generatePostFromLinkContent(config, url, meta.text, state, inlineMedia);
+      res.json({ generated: appendChannelSignature(generated, config) });
     } catch (err) {
       logger.error("[API] Post generation error:", err);
       res.status(500).json({ error: "Failed to generate post from URL" });
@@ -275,10 +292,19 @@ function createApiRouter({ config, state, posts, bot }) {
       return res.status(400).json({ error: "CHANNEL_CHAT_ID is not configured in .env" });
     }
 
+    const postText = appendChannelSignature(text, config);
+    const isRichPost = (postText.includes("|") && postText.includes("---"))
+      || postText.includes("$$") || postText.includes("\\(") || postText.includes("\\[");
+    if (!isRichPost && postText.length > MAX_TELEGRAM_TEXT_LENGTH) {
+      return res.status(400).json({
+        error: `Post exceeds Telegram ${MAX_TELEGRAM_TEXT_LENGTH}-character limit. Use /article in Telegram for longreads.`
+      });
+    }
+
     try {
       logger.info("[API] Publishing post from Web App...");
       // Передаем пустой msg для публикации обычного текста (без прикрепленного медиафайла Telegram)
-      const { postLink, mediaSentSeparately } = await publishToChannel(bot, config, text, {});
+      const { postLink, mediaSentSeparately } = await publishToChannel(bot, config, postText, {});
       res.json({
         ok: true,
         postLink,

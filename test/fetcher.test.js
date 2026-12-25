@@ -294,7 +294,8 @@ describe("createGeminiDecision inlineMedia", () => {
       );
 
       assert.equal(res.result.reply_text, "# YT Post");
-      assert.match(capturedBody.contents[0].parts[0].text, /should_reply ДОЛЖЕН быть true/);
+      assert.match(capturedBody.systemInstruction.parts[0].text, /should_reply ДОЛЖЕН быть true/);
+      assert.equal(capturedBody.contents[0].parts[0].text, "User");
       assert.deepEqual(capturedBody.contents[0].parts[1], {
         fileData: { fileUri: "https://www.youtube.com/watch?v=gElkX5ng69E", mimeType: "video/*" }
       });
