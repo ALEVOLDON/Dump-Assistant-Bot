@@ -1,0 +1,39 @@
+{
+  "session-context": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "node ./hooks/session-context.js",
+        "timeout": 10
+      }
+    ]
+  },
+  "protect-secrets": {
+    "PreToolUse": [
+      {
+        "matcher": "write_file|edit_file|run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./hooks/protect-secrets.js",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
+  "syntax-guard": {
+    "PostToolUse": [
+      {
+        "matcher": "write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./hooks/syntax-guard.js",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

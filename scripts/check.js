@@ -21,10 +21,11 @@ function getJsFiles(dir) {
 try {
   const dirs = [
     path.join(__dirname, "..", "src"),
-    path.join(__dirname, "..", "test")
+    path.join(__dirname, "..", "test"),
+    path.join(__dirname, "..", ".agents", "hooks")
   ];
   const files = dirs.flatMap((dir) => getJsFiles(dir));
-  console.log(`Checking syntax of ${files.length} files in src/ and test/...`);
+  console.log(`Checking syntax of ${files.length} files in src/, test/, and .agents/hooks/...`);
   for (const file of files) {
     execFileSync(process.execPath, ["--check", file], { stdio: "inherit" });
   }
