@@ -163,7 +163,21 @@ const APP_TRANSLATIONS = {
   }
 };
 
-let currentAppLang = localStorage.getItem('app_lang') || 'ru';
+function safeGetStorage(key, fallback) {
+  try {
+    return localStorage.getItem(key) || fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function safeSetStorage(key, value) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {}
+}
+
+let currentAppLang = safeGetStorage('app_lang', 'ru');
 
 const GEMINI_CHAT_PRESETS = {
   en: [
@@ -364,8 +378,10 @@ function applyAppTranslations() {
   }
   renderPostModelDropdown(getActivePostModelValue() || 'gemini-helium');
   initUserInfo();
-  if (!getTg()?.initDataUnsafe?.user && lastChannelLabel) {
-    elUserStatus.textContent = `${t('channel_connected')}${lastChannelLabel}`;
+  if (!getTg()?.initDataUnsafe?.user && lastHasChannel !== null) {
+    elUserStatus.textContent = lastHasChannel
+      ? `${t('channel_connected')}${lastChannelLabel}`
+      : t('channel_not_connected');
   }
 }
 
@@ -475,6 +491,7 @@ function initUserInfo() {
 
 // ── Load status ───────────────────────────────────────────────────
 let lastChannelLabel = '';
+let lastHasChannel = null;
 
 async function loadStatus() {
   try {
@@ -522,6 +539,7 @@ async function loadStatus() {
     const channelSuffix = data.hasChannel
       ? `${t('channel_connected')}${String(data.channelChatId).slice(-4)}`
       : t('channel_not_connected');
+    lastHasChannel = Boolean(data.hasChannel);
     lastChannelLabel = data.hasChannel ? String(data.channelChatId).slice(-4) : '';
 
     const tgUser = getTg()?.initDataUnsafe?.user;
@@ -540,13 +558,19 @@ async function saveSettings() {
     showToast(t('placeholder_custom_model'), 'error');
     return;
   }
+  const maxCharsVal = Number(elInputMaxChars.value);
+  const cooldownSecVal = Number(elInputCooldown.value);
   const payload = {
     autoReplyEnabled: elToggleAutoReply.checked,
     llmProvider:      elSelectProvider.value,
-    activeLlmModel:   modelVal,
-    maxReplyChars:    Number(elInputMaxChars.value),
-    threadCooldownMs: Number(elInputCooldown.value) * 1000
+    activeLlmModel:   modelVal
   };
+  if (elInputMaxChars.value.trim() !== '' && Number.isInteger(maxCharsVal)) {
+    payload.maxReplyChars = maxCharsVal;
+  }
+  if (elInputCooldown.value.trim() !== '' && Number.isFinite(cooldownSecVal)) {
+    payload.threadCooldownMs = Math.round(cooldownSecVal * 1000);
+  }
 
   if (elSelectProvider.value === 'gemini') {
     const postModelVal = getActivePostModelValue();
@@ -668,6 +692,16 @@ function markdownToHtml(md) {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
 
+  // Protect fenced code blocks before inline formatting
+  const fencedBlocks = [];
+  html = html.replace(/```(?:[a-zA-Z0-9_-]+)?\n([\s\S]*?)```/g, (_, code) => {
+    const placeholder = `\u0000PRE${fencedBlocks.length}\u0000`;
+    fencedBlocks.push(
+      `<pre style="background:rgba(0,0,0,0.35);border:1px solid rgba(255,255,255,0.08);border-radius:6px;padding:8px 10px;overflow-x:auto;font-size:12px;margin:6px 0;"><code>${code.trimEnd()}</code></pre>`
+    );
+    return placeholder;
+  });
+
   // Protect inline code spans first so underscores/asterisks inside code are never mangled
   const codes = [];
   html = html.replace(/`([^`]+)`/g, (_, code) => {
@@ -694,6 +728,7 @@ function markdownToHtml(md) {
     return placeholder;
   });
 
+  html = html.replace(/^(?:\*\*&gt;|&gt;)\s?(.+)$/gm, '<div style="border-left:2px solid #52525b;padding-left:8px;color:#d4d4d8;margin:2px 0;">$1</div>');
   html = html.replace(/^###\s+(.+)$/gm, '<strong>$1</strong>');
   html = html.replace(/^##\s+(.+)$/gm, '<strong>$1</strong>');
   html = html.replace(/^#\s+(.+)$/gm, '<strong>$1</strong>');
@@ -703,6 +738,7 @@ function markdownToHtml(md) {
   html = html.replace(/(^|\s)_([^_\n]+)_(\s|$|[.,!?;:])/g, '$1<i>$2</i>$3');
   html = html.replace(/\u0000LINK(\d+)\u0000/g, (_, idx) => links[Number(idx)] || '');
   html = html.replace(/\u0000CODE(\d+)\u0000/g, (_, idx) => codes[Number(idx)] || '');
+  html = html.replace(/\u0000PRE(\d+)\u0000/g, (_, idx) => fencedBlocks[Number(idx)] || '');
   html = html.replace(/^[*-]\s+(.+)$/gm, '• $1');
 
   return html;
@@ -763,7 +799,7 @@ bindCustomModelToggle(elSelectPostModel, elInputPostModelCustom);
 if (elAppLangToggle) {
   elAppLangToggle.addEventListener('click', () => {
     currentAppLang = currentAppLang === 'en' ? 'ru' : 'en';
-    localStorage.setItem('app_lang', currentAppLang);
+    safeSetStorage('app_lang', currentAppLang);
     applyAppTranslations();
   });
 }

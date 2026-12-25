@@ -19,8 +19,8 @@ Open-source ассистент для Telegram-каналов и групп об
 
 ## Возможности
 
-- **Своя модель под каждую задачу:** `gemini-3.5-flash-lite` отвечает в комментариях при `temperature: 0.4`; `gemini-helium` (`GEMINI_POST_MODEL`, `GEMINI_POST_THINKING_LEVEL=medium`) пишет посты, разборы ссылок и статьи при `temperature: 0.7`.
-- **Ссылки и видео:** читает статьи, PDF, YouTube-ролики (`fileData`) и посты X/Twitter с вложенным видео/картинками и цитатами (`inlineData`). Есть автоповтор при пустом ответе с медиа и нормализатор вёрстки на случай склеенных переводов строк в JSON.
+- **Своя модель под каждую задачу:** `gemini-3.5-flash-lite` отвечает в комментариях при `temperature: 0.4`; `gemini-helium` (`GEMINI_POST_MODEL`, опциональный `GEMINI_POST_THINKING_LEVEL`) пишет посты, разборы ссылок и статьи при `temperature: 0.7`.
+- **Ссылки и видео:** читает веб-статьи, YouTube-ролики (`fileData`) и посты X/Twitter с вложенным видео/картинками и цитатами (`inlineData`). Есть автоповтор при пустом ответе с медиа и нормализатор вёрстки на случай склеенных переводов строк в JSON.
 - **Живые промпты без шаблонов:** убраны навязанные блоки `TL;DR`, канцелярит и выдумывание цифр. Тексты собираются с нормальными отступами и укладываются в лимит подписи Telegram.
 - **Предпросмотр и очередь (`/queue`):** посты по ссылкам и статьи `/article` открываются в ЛС с кнопками **«Опубликовать / В очередь / Переписать / Свой коммент / Отмена»**. Очередь выходит по слотам (`QUEUE_SLOTS`, `QUEUE_TIMEZONE`).
 - **Статьи Telegraph (`/article`) и экспорт для Habr / VC.ru:** вёрстка лонгридов с Instant View, валидацией ответа, ретраем, фильтрацией `thought`-частей и выгрузкой чистого Markdown в один клик.
@@ -60,7 +60,7 @@ ALLOWED_CHAT_IDS=-1001234567890
 ALLOW_ALL_CHATS=false
 OWNER_USER_IDS=123456789
 CHANNEL_CHAT_ID=-1001234567890
-CHANNEL_USERNAME=dump_dump
+CHANNEL_USERNAME=your_channel_username
 WEBAPP_URL=https://your-domain.ngrok-free.app/app
 
 LLM_PROVIDER=gemini
@@ -76,7 +76,7 @@ GEMINI_MODEL=gemini-3.5-flash-lite
 - `ALLOW_ALL_CHATS` - открытый режим для всех чатов. По умолчанию выключен.
 - `OWNER_USER_IDS` - Telegram ID владельцев, через запятую.
 - `CHANNEL_CHAT_ID` - ID канала для публикации через `/post` (начинается с `-100`).
-- `CHANNEL_USERNAME` - юзернейм канала без `@` для ссылок онбординга (по умолчанию `dump_dump`).
+- `CHANNEL_USERNAME` - юзернейм канала без `@` для ссылок онбординга и подписи постов (опционально).
 - `WEBAPP_URL` - публичный URL Mini App админки (устанавливает кнопку меню только для владельцев).
 - `LLM_PROVIDER` - один из `gemini`, `openai`, `ollama`.
 

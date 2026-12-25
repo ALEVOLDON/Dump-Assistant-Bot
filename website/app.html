@@ -558,11 +558,11 @@
           <div class="field-grid field-group">
             <div>
               <label class="field-label" for="input-max-chars" data-i18n="field_max_chars">Лимит символов</label>
-              <input class="field-input" id="input-max-chars" type="number" placeholder="260"/>
+              <input class="field-input" id="input-max-chars" type="number" min="20" max="4096" placeholder="260"/>
             </div>
             <div>
               <label class="field-label" for="input-cooldown" data-i18n="field_cooldown">Кулдаун (сек)</label>
-              <input class="field-input" id="input-cooldown" type="number" placeholder="90"/>
+              <input class="field-input" id="input-cooldown" type="number" min="0" max="3600" placeholder="90"/>
             </div>
           </div>
 

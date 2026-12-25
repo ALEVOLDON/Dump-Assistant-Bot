@@ -20,7 +20,7 @@ const translations = {
     m1_label: 'Chat & comments',
     m1_desc: 'Fast JSON decisions, cooldowns, noise filtering, and thread-aware replies at temperature 0.4.',
     m2_label: 'Posts & articles',
-    m2_desc: 'Thinking level (default medium), temperature 0.7, layout normalization, and empty-reply retry.',
+    m2_desc: 'Optional thinking level (minimal–xhigh), temperature 0.7, layout normalization, and empty-reply retry.',
     m3_label: 'AI covers',
     m3_desc: '16:9 widescreen covers without text artifacts, with Pollinations FLUX fallback.',
     m4_label: 'Audio versions',
@@ -28,7 +28,7 @@ const translations = {
     cap_title: 'Built for daily publishing',
     cap_desc: 'Practical tools for running a technical Telegram channel without template spam.',
     c1_title: 'Links & video analysis',
-    c1_desc: 'Reads articles, PDFs, YouTube videos, and X/Twitter posts with embedded video natively via Gemini.',
+    c1_desc: 'Reads web articles, YouTube videos, and X/Twitter posts with embedded video natively via Gemini.',
     c2_title: 'Clean anti-slop prompts',
     c2_desc: 'No canned TL;DR blocks, no invented numbers, clear line breaks, and concise formatting built for Telegram captions.',
     c3_title: 'Telegraph & Habr/VC export',
@@ -88,7 +88,7 @@ const translations = {
     m1_label: 'Чат и комментарии',
     m1_desc: 'Быстрые JSON-решения, кулдаун, фильтр шума и ответы в контексте ветки при temperature 0.4.',
     m2_label: 'Посты и статьи',
-    m2_desc: 'Thinking level (по умолчанию medium), temperature 0.7, нормализация вёрстки и автоповтор при пустом ответе.',
+    m2_desc: 'Настраиваемый thinking level (minimal–xhigh), temperature 0.7, нормализация вёрстки и автоповтор при пустом ответе.',
     m3_label: 'AI-обложки',
     m3_desc: 'Широкоформатные 16:9 обложки без текстовых артефактов, с fallback на Pollinations FLUX.',
     m4_label: 'Аудиоверсии',
@@ -96,7 +96,7 @@ const translations = {
     cap_title: 'Для ежедневного ведения канала',
     cap_desc: 'Практичные инструменты для технического Telegram-канала без шаблонных ИИ-блоков.',
     c1_title: 'Ссылки и видео',
-    c1_desc: 'Читает статьи, PDF, YouTube-видео и посты X/Twitter с вложенным видео напрямую через Gemini.',
+    c1_desc: 'Читает веб-статьи, YouTube-видео и посты X/Twitter с вложенным видео напрямую через Gemini.',
     c2_title: 'Живые промпты',
     c2_desc: 'Без шаблонных TL;DR и выдуманных цифр, с нормальными переносами строк и лимитами под подпись в Telegram.',
     c3_title: 'Telegraph и экспорт',
@@ -177,7 +177,21 @@ function updateVideoSubtitle() {
   }
 }
 
-let currentLang = localStorage.getItem('lang') || 'en';
+function safeGetLang() {
+  try {
+    return localStorage.getItem('lang') || 'en';
+  } catch {
+    return 'en';
+  }
+}
+
+function safeSetLang(lang) {
+  try {
+    localStorage.setItem('lang', lang);
+  } catch {}
+}
+
+let currentLang = safeGetLang();
 
 function applyTranslations(lang) {
   const dict = translations[lang] || translations.en;
@@ -212,7 +226,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (langToggle) {
     langToggle.addEventListener('click', () => {
       currentLang = currentLang === 'en' ? 'ru' : 'en';
-      localStorage.setItem('lang', currentLang);
+      safeSetLang(currentLang);
       applyTranslations(currentLang);
     });
   }

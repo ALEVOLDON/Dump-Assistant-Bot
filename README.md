@@ -19,8 +19,8 @@ Configured for Google Gemini by default (`gemini-3.5-flash-lite` for fast chat r
 
 ## Features
 
-- **Separate models per task:** `gemini-3.5-flash-lite` handles high-volume discussion replies at temperature `0.4`; `gemini-helium` (`GEMINI_POST_MODEL`, `GEMINI_POST_THINKING_LEVEL=medium`) writes posts, link summaries, and longreads at temperature `0.7`.
-- **Links & video analysis:** Reads articles, PDFs, YouTube videos (`fileData`), and X/Twitter posts with embedded video/images and quoted tweets (`inlineData`). Includes automatic retry on empty media responses and a layout normalizer for collapsed JSON newlines.
+- **Separate models per task:** `gemini-3.5-flash-lite` handles high-volume discussion replies at temperature `0.4`; `gemini-helium` (`GEMINI_POST_MODEL`, optional `GEMINI_POST_THINKING_LEVEL`) writes posts, link summaries, and longreads at temperature `0.7`.
+- **Links & video analysis:** Reads web articles, YouTube videos (`fileData`), and X/Twitter posts with embedded video/images and quoted tweets (`inlineData`). Includes automatic retry on empty media responses and a layout normalizer for collapsed JSON newlines.
 - **Anti-slop prompts:** Removes canned `TL;DR` headers, press-release clichés, and fabricated stats. Keeps Telegram captions concise with clear line breaks and clean Markdown.
 - **Interactive preview & scheduled queue (`/queue`):** Link posts and `/article` longreads open in DM preview with **Publish / Queue / Rewrite / Author note / Cancel**. Queued posts publish automatically on configured slots (`QUEUE_SLOTS`, `QUEUE_TIMEZONE`).
 - **Telegraph longreads (`/article`) & Habr/VC.ru export:** Formats drafts into Instant View articles with output validation, auto-retry, `thought`-part filtering, and one-click clean Markdown export.
@@ -60,7 +60,7 @@ ALLOWED_CHAT_IDS=-1001234567890
 ALLOW_ALL_CHATS=false
 OWNER_USER_IDS=123456789
 CHANNEL_CHAT_ID=-1001234567890
-CHANNEL_USERNAME=dump_dump
+CHANNEL_USERNAME=your_channel_username
 WEBAPP_URL=https://your-domain.ngrok-free.app/app
 
 LLM_PROVIDER=gemini
@@ -76,7 +76,7 @@ Where:
 - `ALLOW_ALL_CHATS` - Open mode for all chats. Disabled by default.
 - `OWNER_USER_IDS` - Comma-separated list of Telegram IDs of bot owners.
 - `CHANNEL_CHAT_ID` - Channel ID for publishing posts via `/post` (starts with `-100`).
-- `CHANNEL_USERNAME` - Channel username without `@` used in onboarding links (default: `dump_dump`).
+- `CHANNEL_USERNAME` - Channel username without `@` used in onboarding links and post signatures (optional).
 - `WEBAPP_URL` - Public HTTPS URL of the Mini App admin panel (scopes menu button exclusively to owners).
 - `LLM_PROVIDER` - One of: `gemini`, `openai`, `ollama`.
 
